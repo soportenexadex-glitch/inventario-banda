@@ -28,34 +28,51 @@ window.addEventListener("unhandledrejection", (e) => {
   try { ipcRenderer.invoke("ui-error", "rechazo: " + String((e && e.reason && (e.reason.message || e.reason)) || e)); } catch {}
 });
 
-// Insignia de conexión en la pantalla de login: a qué servidor estás conectado.
+// Insignia persistente abajo a la derecha: a qué estás conectado y versión de ambos.
 // IMPORTANTE: debe ser idempotente (no tocar el DOM si nada cambió) o el
 // observador se re-dispara a sí mismo en bucle infinito y congela la ventana.
-var ultimoBadge = null; // null | "off" | "on:<host>"
+var ultimoBadge = null; // null | "off" | texto visible
+var verApp = "", verSrv = "";
+function pedirVersiones() {
+  try {
+    ipcRenderer.invoke("upd-version").then(function (r) {
+      var v = (r && r.version) ? String(r.version) : "";
+      if (v && v !== verApp) { verApp = v; programarActualizacion(); }
+    }).catch(function () {});
+  } catch {}
+  try {
+    if (location.protocol === "file:") return;
+    fetch(location.origin + "/api/health").then(function (r) { return r.json().catch(function () { return null; }); }).then(function (d) {
+      var v = "";
+      if (d) v = d.version ? String(d.version) : (d.app === "inventario-banda" ? "?" : "");
+      if (v && v !== verSrv) { verSrv = v; programarActualizacion(); }
+    }).catch(function () {});
+  } catch {}
+}
+function textoInsignia() {
+  if (location.protocol === "file:") return null;
+  var host = (location && location.host) || "";
+  if (!host) return null;
+  var local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
+  var h = local ? "este equipo" : host;
+  var v = (verApp && verSrv && verApp !== verSrv) ? ("app v" + verApp + " · srv v" + verSrv)
+    : ("v" + (verSrv || verApp || "?"));
+  return "🟢 " + h + " · " + v;
+}
 function ponerInsigniaConexion() {
   try {
-    var login = document.getElementById("login-screen");
-    var clave;
-    if (!login || login.classList.contains("hidden") || location.protocol === "file:") clave = "off";
-    else {
-      var host = (location && location.host) || "";
-      if (!host) clave = "off";
-      else {
-        var local = /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(host);
-        clave = "on:" + (local ? "este equipo" : host);
-      }
-    }
+    var clave = textoInsignia();
     if (clave === ultimoBadge) return; // sin cambios: no tocar el DOM
     ultimoBadge = clave;
     var b = document.getElementById("insignia-conexion");
-    if (clave === "off") { if (b) b.remove(); return; }
+    if (!clave) { if (b) b.remove(); return; }
     if (!b) {
       b = document.createElement("div");
       b.id = "insignia-conexion";
       b.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:999;background:#1a7f37;color:#fff;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.2)";
       document.body.appendChild(b);
     }
-    b.textContent = "🟢 Conectado: " + clave.slice(3);
+    b.textContent = clave;
   } catch {}
 }
 function ponerEngranaje() {
@@ -86,7 +103,9 @@ function programarActualizacion() {
 }
 window.addEventListener("DOMContentLoaded", () => {
   ponerEngranaje();
+  pedirVersiones();
   ponerInsigniaConexion();
+  try { setInterval(pedirVersiones, 5 * 60 * 1000); } catch {}
   try {
     new MutationObserver(programarActualizacion).observe(document.documentElement,
       { childList: true, subtree: true, attributes: true, attributeFilter: ["class"] });

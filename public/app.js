@@ -85,6 +85,8 @@ async function refreshAuth(){
   }
   if (ME){
     $("#current-user").textContent = `👤 ${esc(ME.nombre || ME.username)} (${esc(ME.rol)})`;
+    const av = $("#current-avatar");
+    if (ME.foto) { av.src = ME.foto; av.classList.remove("hidden"); } else { av.removeAttribute("src"); av.classList.add("hidden"); }
     const admin = ME.rol === "admin";
     $("#tabbtn-admin").classList.toggle("hidden", !admin);
     // Mostrar solo las pestañas que el rol puede ver
@@ -131,24 +133,6 @@ $("#btn-logout").onclick = () => {
   // ...y después se avisa al servidor en segundo plano
   if (t) api("/api/logout", {method:"POST"}).catch(()=>{});
 };
-/* ----- Cambiar mi propia contraseña ----- */
-$("#btn-mipass").onclick = () => {
-  openModal("🔑 Cambiar mi contraseña", `
-    <label>Contraseña actual<input id="mp-actual" type="password" autocomplete="current-password"></label>
-    <label>Nueva contraseña (mínimo 6 caracteres)<input id="mp-nueva" type="password" autocomplete="new-password"></label>
-    <label>Repetir nueva contraseña<input id="mp-nueva2" type="password" autocomplete="new-password"></label>
-    <p id="mp-error" class="error"></p>`, async () => {
-      const a = $("#mp-actual").value, n1 = $("#mp-nueva").value, n2 = $("#mp-nueva2").value;
-      $("#mp-error").textContent = "";
-      if (!a || !n1 || !n2) { $("#mp-error").textContent = "Rellena los tres campos."; return false; }
-      if (n1 !== n2) { $("#mp-error").textContent = "Las nuevas no coinciden."; return false; }
-      if (n1.length < 6) { $("#mp-error").textContent = "Mínimo 6 caracteres."; return false; }
-      try {
-        await api("/api/auth/cambiar-password", {method:"POST", body:{actual:a, nueva:n1}});
-        alert("Contraseña cambiada. ✅");
-      } catch(e){ $("#mp-error").textContent = e.message; return false; }
-    });
-};
 /* ----- Auto-actualización: aviso abajo a la derecha (solo app instalada) ----- */
 (function(){
   if (!window.actualizacion) return;
@@ -157,7 +141,7 @@ $("#btn-mipass").onclick = () => {
     if (!toast) {
       toast = document.createElement("div");
       toast.id = "upd-toast";
-      toast.style.cssText = "position:fixed;right:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
+      toast.style.cssText = "position:fixed;right:14px;bottom:56px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
       document.body.appendChild(toast);
     }
     toast.innerHTML = html; toast.style.display = "";
@@ -193,6 +177,78 @@ $("#btn-forgot-send").onclick = async () => {
   } catch(e){ $("#forgot-error").textContent = e.message; }
 };
 
+/* ----- Mi cuenta: nombre, email, usuario, foto y contraseña ----- */
+$("#btn-micuenta").onclick = () => {
+  openModal(`Mi cuenta — ${esc(ME?.username || "")}`, `
+    <div style="display:flex;gap:12px;align-items:center;margin-bottom:8px">
+      <img id="mc-prev" src="${esc(ME?.foto || "")}" style="width:64px;height:64px;border-radius:50%;object-fit:cover;background:#eee;${ME?.foto ? "" : "display:none"}" onerror="this.style.display='none'">
+      <label style="flex:1">Foto de perfil<input id="mc-foto" type="file" accept="image/*"></label>
+    </div>
+    <div class="grid2">
+      <label>Nombre y apellidos<input id="mc-nombre" value="${esc(ME?.nombre || "")}"></label>
+      <label>Email<input id="mc-email" type="email" value="${esc(ME?.email || "")}"></label>
+    </div>
+    <label>Usuario (para entrar)<input id="mc-user" value="${esc(ME?.username || "")}"></label>
+    <hr>
+    <p class="muted" style="margin:4px 0">Cambiar contraseña (opcional):</p>
+    <label>Contraseña actual<input id="mc-actual" type="password" autocomplete="current-password"></label>
+    <div class="grid2">
+      <label>Nueva (mín. 6)<input id="mc-nueva" type="password" autocomplete="new-password"></label>
+      <label>Repetir nueva<input id="mc-nueva2" type="password" autocomplete="new-password"></label>
+    </div>
+    <p id="mc-error" class="error"></p>`, async () => {
+      const nombre = $("#mc-nombre").value.trim(), email = $("#mc-email").value.trim(), username = $("#mc-user").value.trim();
+      const a = $("#mc-actual").value, n1 = $("#mc-nueva").value, n2 = $("#mc-nueva2").value;
+      $("#mc-error").textContent = "";
+      if (!nombre) { $("#mc-error").textContent = "El nombre no puede estar vacío."; return false; }
+      if (username && !/^[A-Za-z0-9._-]{3,30}$/.test(username)) { $("#mc-error").textContent = "Usuario no válido (3-30: letras, números, . _ -)."; return false; }
+      if ((n1 || n2) && (!a || n1 !== n2 || n1.length < 6)) { $("#mc-error").textContent = n1 !== n2 ? "Las nuevas no coinciden." : (!a ? "Escribe tu contraseña actual." : "Mínimo 6 caracteres."); return false; }
+      let foto = null;
+      const f = $("#mc-foto").files[0];
+      if (f) {
+        try { foto = await leerFotoPerfil(f); }
+        catch(e){ $("#mc-error").textContent = "No se pudo leer la foto."; return false; }
+      }
+      try {
+        await api("/api/auth/cuenta", {method:"PUT", body:{nombre, email, username, ...(foto !== null ? {foto} : {})}});
+        if (n1) await api("/api/auth/cambiar-password", {method:"POST", body:{actual:a, nueva:n1}});
+        await refreshAuth();
+        alert("Cuenta actualizada. ✅");
+      } catch(e){ $("#mc-error").textContent = e.message; return false; }
+    });
+  $("#mc-foto").onchange = async () => {
+    const f = $("#mc-foto").files[0];
+    if (!f) return;
+    try {
+      const p = $("#mc-prev");
+      p.src = await leerFotoPerfil(f);
+      p.style.display = "";
+    } catch { alert("No se pudo leer la foto."); }
+  };
+};
+/* Lee un archivo de imagen y lo reduce a un JPEG pequeño para el perfil */
+function leerFotoPerfil(f){
+  return new Promise((res, rej) => {
+    const r = new FileReader();
+    r.onload = () => {
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const max = 256, k = Math.min(1, max / Math.max(img.width, img.height));
+          const cv = document.createElement("canvas");
+          cv.width = Math.max(1, Math.round(img.width * k));
+          cv.height = Math.max(1, Math.round(img.height * k));
+          cv.getContext("2d").drawImage(img, 0, 0, cv.width, cv.height);
+          res(cv.toDataURL("image/jpeg", 0.82));
+        } catch(e){ rej(e); }
+      };
+      img.onerror = rej;
+      img.src = r.result;
+    };
+    r.onerror = rej;
+    r.readAsDataURL(f);
+  });
+}
 /* ----- Restablecer contraseña ----- */
 let resetToken = null;
 function mostrarReset(){

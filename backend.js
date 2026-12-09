@@ -304,6 +304,8 @@ try { db.exec("ALTER TABLE eventos ADD COLUMN imagen TEXT DEFAULT NULL"); } catc
 for (const col of ["email TEXT DEFAULT ''", "estado TEXT DEFAULT 'activo'", "email_verificado INTEGER DEFAULT 0"]) {
   try { db.exec(`ALTER TABLE users ADD COLUMN ${col}`); } catch {}
 }
+/* Migración: foto de perfil de usuario (dataURL JPEG/PNG pequeña) */
+try { db.exec("ALTER TABLE users ADD COLUMN foto TEXT DEFAULT NULL"); } catch {}
 db.exec(`
 CREATE TABLE IF NOT EXISTS password_resets(
   id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -625,7 +627,7 @@ function getSession(req){
   if (!tok) return null;
   const s = db.prepare("SELECT * FROM sessions WHERE token=?").get(tok);
   if (!s) return null;
-  const u = db.prepare("SELECT id,username,nombre,email,estado,miembro_id,rol,perm_inventario,perm_stock,perm_eventos,perm_usuarios FROM users WHERE username=?").get(s.username);
+  const u = db.prepare("SELECT id,username,nombre,email,foto,estado,miembro_id,rol,perm_inventario,perm_stock,perm_eventos,perm_usuarios FROM users WHERE username=?").get(s.username);
   if (!u) return null;
   // Obtener permisos del rol dinámicamente
   const perms = db.prepare("SELECT permiso FROM role_permissions WHERE rol_id=(SELECT id FROM roles WHERE nombre=?)").all(u.rol).map(r => r.permiso);
@@ -659,7 +661,7 @@ function registrar(accion, usuario, detalle){
     db.exec("DELETE FROM auditoria WHERE id NOT IN (SELECT id FROM auditoria ORDER BY id DESC LIMIT 5000)");
   } catch {}
 }
-const pub = u => ({id:u.id, username:u.username, nombre:u.nombre||"", email:u.email||"", estado:u.estado||"activo", miembro_id:u.miembro_id||null, rol:u.rol,
+const pub = u => ({id:u.id, username:u.username, nombre:u.nombre||"", email:u.email||"", foto:u.foto||"", estado:u.estado||"activo", miembro_id:u.miembro_id||null, rol:u.rol,
   permisos:{inventario:!!u.perm_inventario, stock:!!u.perm_stock, eventos:!!u.perm_eventos, usuarios:!!u.perm_usuarios},
   permisos_dinamicos: u.permisos_dinamicos || []});
 
@@ -691,7 +693,7 @@ app.post("/api/logout", auth, (req,res) => {
 
 /* Usuarios */
 app.get("/api/users", auth, requirePermiso("usuarios.ver"), (req,res) => {
-  const rows = db.prepare("SELECT id,username,nombre,email,estado,miembro_id,rol,perm_inventario,perm_stock,perm_eventos,perm_usuarios FROM users ORDER BY username").all();
+  const rows = db.prepare("SELECT id,username,nombre,email,foto,estado,miembro_id,rol,perm_inventario,perm_stock,perm_eventos,perm_usuarios FROM users ORDER BY username").all();
   res.json(rows.map(pub));
 });
 app.post("/api/users", auth, soloAdmin, (req,res) => {
@@ -1405,6 +1407,43 @@ app.post("/api/auth/cambiar-password", auth, (req,res) => {
   db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(bcrypt.hashSync(String(nueva), 10), u.id);
   registrar("usuario.password", u.username, "Contraseña cambiada por el propio usuario");
   res.json({ok:true, mensaje:"Contraseña actualizada"});
+});
+/* Editar la propia cuenta: nombre, email, usuario y foto (la contraseña va aparte) */
+app.put("/api/auth/cuenta", auth, (req,res) => {
+  const {nombre, email, username, foto} = req.body || {};
+  const u = db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
+  if (!u) return res.status(401).json({error:"No autenticado"});
+  const cambios = [];
+  if (nombre !== undefined) {
+    if (!String(nombre || "").trim()) return res.status(400).json({error:"El nombre no puede estar vacío"});
+    if (String(nombre).trim() !== (u.nombre || "")) { db.prepare("UPDATE users SET nombre=? WHERE id=?").run(String(nombre).trim(), u.id); cambios.push("nombre"); }
+  }
+  if (email !== undefined) {
+    const e = String(email || "").trim().toLowerCase();
+    if (e && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e)) return res.status(400).json({error:"Email no válido"});
+    if (e && db.prepare("SELECT 1 FROM users WHERE lower(email)=? AND id<>?").get(e, u.id)) return res.status(400).json({error:"Ese email ya lo usa otra cuenta"});
+    if (e !== (u.email || "")) { db.prepare("UPDATE users SET email=? WHERE id=?").run(e, u.id); cambios.push("email"); }
+  }
+  if (username !== undefined) {
+    const n = String(username || "").trim();
+    if (!n) return res.status(400).json({error:"El usuario no puede estar vacío"});
+    if (!/^[A-Za-z0-9._-]{3,30}$/.test(n)) return res.status(400).json({error:"Usuario no válido (3-30 caracteres: letras, números, . _ -)"});
+    if (n.toLowerCase() !== String(u.username).toLowerCase() && db.prepare("SELECT 1 FROM users WHERE lower(username)=?").get(n.toLowerCase())) return res.status(400).json({error:"Ese usuario ya existe"});
+    if (n !== u.username) {
+      db.prepare("UPDATE users SET username=? WHERE id=?").run(n, u.id);
+      db.prepare("UPDATE sessions SET username=? WHERE username=?").run(n, u.username);
+      cambios.push("usuario");
+    }
+  }
+  if (foto !== undefined) {
+    const f = String(foto || "");
+    if (f && !/^data:image\/(png|jpeg|gif);base64,[A-Za-z0-9+/=]+$/.test(f)) return res.status(400).json({error:"Foto no válida"});
+    if (f && f.length > 400000) return res.status(400).json({error:"Foto demasiado grande (máx. ~300 KB)"});
+    db.prepare("UPDATE users SET foto=? WHERE id=?").run(f || null, u.id);
+    cambios.push("foto");
+  }
+  registrar("usuario.editar", u.username, `Cuenta propia${cambios.length ? ": " + cambios.join(", ") : " (sin cambios)"}`);
+  res.json({ok:true, mensaje:"Cuenta actualizada"});
 });
 
 /* ---------- Solicitudes de registro ---------- */

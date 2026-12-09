@@ -1,6 +1,6 @@
 {
   "name": "inventario-banda-app",
-  "version": "2.36.0",
+  "version": "2.37.0",
   "description": "Inventario Banda de Musica - App de escritorio Windows",
   "main": "main.js",
   "scripts": {
