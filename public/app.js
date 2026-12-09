@@ -158,6 +158,48 @@ $("#btn-logout").onclick = () => {
     else if (!s.disponible) { if (toast) toast.style.display = "none"; }
   });
 })();
+/* ----- Menú de actualizaciones (para todos): se abre al pulsar la insignia inferior ----- */
+window.addEventListener("upd:abrir", () => abrirModalUpd());
+async function abrirModalUpd(){
+  const A = window.actualizacion;
+  if (!A) return;
+  let verApp = "?", verSrv = "?", est = null;
+  try { const v = await A.version().catch(() => null); if (v && v.version) verApp = String(v.version); } catch {}
+  try {
+    const r = await fetch(location.origin + "/api/health").catch(() => null);
+    const d = r ? await r.json().catch(() => null) : null;
+    if (d && d.app === "inventario-banda") verSrv = d.version ? String(d.version) : "?";
+  } catch {}
+  try { est = await A.estado().catch(() => null); } catch {}
+  const estadoTxt = !est ? "" : est.error ? ("❌ " + est.error)
+    : est.listo ? `✅ Versión ${est.disponible} descargada y lista.`
+    : est.disponible ? (est.descargando ? `⬇️ Descargando ${est.disponible}... ${est.progreso || 0}%` : `🎺 Hay actualización disponible: <b>v${est.disponible}</b>.`)
+    : (est.comprobando ? "Comprobando..." : "Estás al día.");
+  openInfo("🎺 Actualizaciones", `
+    <p>Esta app: <b>v${esc(verApp)}</b><br>Servidor: <b>${verSrv === "?" ? "?" : "v" + esc(verSrv)}</b></p>
+    <p id="upd-m-estado" class="muted">${estadoTxt}</p>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <button id="upd-m-check" class="ghost small">Comprobar ahora</button>
+      ${est && est.disponible && !est.listo ? `<button id="upd-m-dl" class="primary small">Descargar v${esc(est.disponible)}</button>` : ""}
+      ${est && est.listo ? `<button id="upd-m-go" class="primary small">Reiniciar y actualizar</button>` : ""}
+    </div>`);
+  $("#upd-m-check").onclick = async () => {
+    $("#upd-m-estado").textContent = "Comprobando...";
+    try { await A.comprobar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; return; }
+    abrirModalUpd();
+  };
+  const bdl = $("#upd-m-dl");
+  if (bdl) bdl.onclick = async () => {
+    bdl.disabled = true; bdl.textContent = "Descargando...";
+    try { await A.descargar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; return; }
+    abrirModalUpd();
+  };
+  const bgo = $("#upd-m-go");
+  if (bgo) bgo.onclick = async () => {
+    bgo.disabled = true; bgo.textContent = "Instalando...";
+    try { await A.instalar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; }
+  };
+}
 
 /* ----- Navegación login / recuperar / registro ----- */
 function showScreen(id){
