@@ -145,16 +145,16 @@ $("#btn-logout").onclick = () => {
       document.body.appendChild(toast);
     }
     toast.innerHTML = html; toast.style.display = "";
-    const bd = toast.querySelector("[data-upd-descargar]");
-    if (bd) bd.onclick = () => { bd.disabled = true; bd.textContent = "Descargando..."; window.actualizacion.descargar(); };
-    const b = toast.querySelector("[data-upd-instalar]");
-    if (b) b.onclick = () => { b.disabled = true; b.textContent = "Instalando..."; window.actualizacion.instalar(); };
+    const b = toast.querySelector("[data-upd-actualizar]");
+    if (b) b.onclick = () => { b.disabled = true; b.textContent = "Actualizando..."; window.actualizacion.actualizar(); };
+    const bi = toast.querySelector("[data-upd-instalar]");
+    if (bi) bi.onclick = () => { bi.disabled = true; bi.textContent = "Instalando..."; window.actualizacion.instalar(); };
   };
   window.actualizacion.onCambio((s) => {
     if (!s) return;
     if (s.listo) mostrar(`🎺 Actualización ${esc(s.disponible || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
     else if (s.disponible && s.descargando) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
-    else if (s.disponible) mostrar(`🎺 Hay una actualización disponible: <b>v${esc(s.disponible)}</b> (tienes la v${esc(s.actual || "?")}).<br><button data-upd-descargar class="primary small" style="margin-top:8px">Descargar</button>`);
+    else if (s.disponible) mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para actualizar.</b><br><span class="muted" style="color:#ccc">Versión ${esc(s.disponible)} (tienes la v${esc(s.actual || "?")})</span><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
     else if (!s.disponible) { if (toast) toast.style.display = "none"; }
   });
 })();
@@ -173,14 +173,14 @@ async function abrirModalUpd(){
   try { est = await A.estado().catch(() => null); } catch {}
   const estadoTxt = !est ? "" : est.error ? ("❌ " + est.error)
     : est.listo ? `✅ Versión ${est.disponible} descargada y lista.`
-    : est.disponible ? (est.descargando ? `⬇️ Descargando ${est.disponible}... ${est.progreso || 0}%` : `🎺 Hay actualización disponible: <b>v${est.disponible}</b>.`)
+    : est.disponible ? (est.descargando ? `⬇️ Descargando ${est.disponible}... ${est.progreso || 0}%` : `🎺 <b>Nueva actualización disponible, pulse aquí para actualizar.</b>`)
     : (est.comprobando ? "Comprobando..." : "Estás al día.");
   openInfo("🎺 Actualizaciones", `
     <p>Esta app: <b>v${esc(verApp)}</b><br>Servidor: <b>${verSrv === "?" ? "?" : "v" + esc(verSrv)}</b></p>
     <p id="upd-m-estado" class="muted">${estadoTxt}</p>
     <div style="display:flex;gap:8px;flex-wrap:wrap">
       <button id="upd-m-check" class="ghost small">Comprobar ahora</button>
-      ${est && est.disponible && !est.listo ? `<button id="upd-m-dl" class="primary small">Descargar v${esc(est.disponible)}</button>` : ""}
+      ${est && est.disponible && !est.listo ? `<button id="upd-m-go" class="primary small">Actualizar ahora</button>` : ""}
       ${est && est.listo ? `<button id="upd-m-go" class="primary small">Reiniciar y actualizar</button>` : ""}
     </div>`);
   $("#upd-m-check").onclick = async () => {
@@ -188,16 +188,10 @@ async function abrirModalUpd(){
     try { await A.comprobar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; return; }
     abrirModalUpd();
   };
-  const bdl = $("#upd-m-dl");
-  if (bdl) bdl.onclick = async () => {
-    bdl.disabled = true; bdl.textContent = "Descargando...";
-    try { await A.descargar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; return; }
-    abrirModalUpd();
-  };
   const bgo = $("#upd-m-go");
   if (bgo) bgo.onclick = async () => {
-    bgo.disabled = true; bgo.textContent = "Instalando...";
-    try { await A.instalar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; }
+    bgo.disabled = true; bgo.textContent = "Actualizando...";
+    try { await A.actualizar(); } catch(e){ $("#upd-m-estado").textContent = "❌ " + e.message; }
   };
 }
 
@@ -1982,10 +1976,10 @@ async function pintarUpd(){
           <p>Versión instalada: <b>${esc(vu?.version || "?")}</b>${st?.disponible ? ` · disponible: <b>${esc(st.disponible)}</b>${st.listo ? " (descargada)" : ""}` : ""}</p>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>
-            ${st?.disponible && !st.listo ? `<button id="srv-upd-dl" class="primary small">Descargar v${esc(st.disponible)}</button>` : ""}
+            ${st?.disponible && !st.listo ? `<button id="srv-upd-dl" class="primary small">Actualizar ahora</button>` : ""}
             <span id="srv-upd-msg" class="muted"></span>
           </div>
-          <p class="muted">Al abrir la app se comprueba solo y te avisa si hay versión nueva. La descarga e instalación las decides tú: nada se instala solo.</p>`;
+          <p class="muted">Al abrir la app se comprueba solo y te avisa si hay versión nueva. Tú decides cuándo actualizar: al pulsar, descarga, reinicia e instala sin asistente.</p>`;
         $("#srv-upd-check").onclick = async () => {
           $("#srv-upd-msg").textContent = "Comprobando...";
           try {
@@ -2000,7 +1994,7 @@ async function pintarUpd(){
         if (bdl) bdl.onclick = async () => {
           bdl.disabled = true; bdl.textContent = "Descargando...";
           try {
-            await window.actualizacion.descargar();
+            await window.actualizacion.actualizar();
             await pintarUpd();
           } catch(e){ $("#srv-upd-msg").textContent = "❌ " + e.message; await pintarUpd(); }
         };

@@ -16,7 +16,7 @@ window.actualizacion = {
   estado: () => ipcRenderer.invoke("upd-estado"),
   version: () => ipcRenderer.invoke("upd-version"),
   comprobar: () => ipcRenderer.invoke("upd-comprobar"),
-  descargar: () => ipcRenderer.invoke("upd-descargar"),
+  actualizar: () => ipcRenderer.invoke("upd-actualizar"),
   instalar: () => ipcRenderer.invoke("upd-instalar"),
   onCambio: (cb) => { try { ipcRenderer.on("upd:estado", (e, s) => { try { cb(s); } catch {} }); } catch {} },
 };

@@ -236,6 +236,16 @@ async function updComprobar() {
   upd.comprobando = false; updEmitir();
   return { ok: true };
 }
+/* Un clic: descarga y al terminar instala solo (reinicia la app) */
+async function updActualizar() {
+  if (upd.descargando) return { ok: true };
+  if (!upd.disponible) return { ok: false, error: "No hay actualización pendiente" };
+  if (!upd.listo) {
+    const r = await updDescargar();
+    if (!r.ok) return r;
+  }
+  return updInstalar({ avisar: true });
+}
 async function updDescargar() {
   if (upd.listo || upd.descargando || !upd.disponible || !upd.setupUrl) return { ok: false };
   upd.descargando = true; upd.error = null; upd.progreso = 0; updEmitir();
@@ -323,7 +333,7 @@ function registrarIPC(dataDir) {
   });
   ipcMain.handle("upd-version", () => ({ version: upd.versionActual }));
   ipcMain.handle("upd-comprobar", async () => updComprobar());
-  ipcMain.handle("upd-descargar", async () => updDescargar());
+  ipcMain.handle("upd-actualizar", async () => updActualizar());
   ipcMain.handle("upd-instalar", async () => updInstalar({ avisar: true }));
 }
 
