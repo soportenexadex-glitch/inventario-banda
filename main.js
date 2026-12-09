@@ -102,6 +102,7 @@ let win = null;
 let tray = null;
 let saliendo = false;
 let backendMod = null;
+let ventanaMostrada = false; // true en cuanto se muestra alguna ventana
 let puerto = PUERTO_SERVIDOR;
 let baseUrl = `http://127.0.0.1:${PUERTO_SERVIDOR}/`;
 let mostrarConfig = false;
@@ -114,6 +115,7 @@ function leerClienteArchivo(dataDir) {
   return URL_VALIDA.test(s) ? s : null;
 }
 function escribirClienteArchivo(dataDir, servidor) {
+  fs.mkdirSync(dataDir, { recursive: true });
   fs.writeFileSync(path.join(dataDir, "cliente.json"), JSON.stringify({ servidor }));
 }
 
@@ -144,13 +146,14 @@ async function abrirVentana() {
     }
     if (win.isMinimized()) win.restore();
     win.show(); win.focus();
+    ventanaMostrada = true;
   } catch (e) { log("ERROR abrir ventana:", e && e.message); }
 }
 async function mostrarConfiguracion() {
   mostrarConfig = true;
   if (!win) crearVentana();
   try { await win.loadFile(PAGINA_CONFIG); } catch (e) { log("ERROR config:", e && e.message); }
-  try { if (win.isMinimized()) win.restore(); win.show(); win.focus(); } catch {}
+  try { if (win.isMinimized()) win.restore(); win.show(); win.focus(); ventanaMostrada = true; } catch {}
 }
 
 function actualizarBandeja() {
@@ -262,6 +265,11 @@ async function updDescargar() {
     log("Updater: lista versión", upd.disponible);
   } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
   upd.descargando = false; updEmitir();
+  // Sin ventana a la vista no hay quien pulse nada: instalar solo
+  if (upd.listo && !ventanaMostrada) {
+    log("Updater: auto-instalando (sin ventana)");
+    await updInstalar({ avisar: false });
+  }
   return { ok: true };
 }
 async function updInstalar({ avisar } = {}) {
@@ -357,6 +365,7 @@ async function start() {
   app.on("second-instance", abrirVentana);
 
   const dataDir = path.join(app.getPath("userData"), "datos");
+  try { fs.mkdirSync(dataDir, { recursive: true }); } catch {}
   process.env.ANABEL_DATA = dataDir;
   process.env.ANABEL_EXE = app.getPath("exe");
   registrarIPC(dataDir);

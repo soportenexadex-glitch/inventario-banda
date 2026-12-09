@@ -1966,39 +1966,78 @@ async function renderServidor(){
   } catch(e){ box.innerHTML = `<p class="muted">❌ ${esc(e.message)}</p>`; }
 }
 async function pintarUpd(){
+  // Funciona en app instalada, ventanas viejas (sin puente) e incluso navegadores:
+  // la comprobación contra GitHub es directa; solo las acciones usan el puente si existe.
   const box = $("#srv-upd");
-  if (!box || !window.actualizacion) return;
+  if (!box) return;
+  const tienePuente = !!window.actualizacion;
+  let verApp = "?";
   try {
-    const vu = await window.actualizacion.version().catch(() => ({}));
-    const st = await window.actualizacion.estado().catch(() => ({}));
-    box.innerHTML = `
-      <h4>Actualizaciones</h4>
-          <p>Versión instalada: <b>${esc(vu?.version || "?")}</b>${st?.disponible ? ` · disponible: <b>${esc(st.disponible)}</b>${st.listo ? " (descargada)" : ""}` : ""}</p>
-          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
-            <button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>
-            ${st?.disponible && !st.listo ? `<button id="srv-upd-dl" class="primary small">Actualizar ahora</button>` : ""}
-            <span id="srv-upd-msg" class="muted"></span>
-          </div>
-          <p class="muted">Al abrir la app se comprueba solo y te avisa si hay versión nueva. Tú decides cuándo actualizar: al pulsar, descarga, reinicia e instala sin asistente.</p>`;
-        $("#srv-upd-check").onclick = async () => {
-          $("#srv-upd-msg").textContent = "Comprobando...";
-          try {
-            await window.actualizacion.comprobar();
-            const s2 = await window.actualizacion.estado().catch(() => ({}));
-            await pintarUpd();
-            const m2 = $("#srv-upd-msg");
-            if (m2) m2.textContent = s2?.error ? "❌ " + s2.error : (s2?.disponible ? `⬇️ Versión ${s2.disponible} disponible` : "✅ Estás al día");
-          } catch(e){ const m2 = $("#srv-upd-msg"); if (m2) m2.textContent = "❌ " + e.message; }
-        };
-        const bdl = $("#srv-upd-dl");
-        if (bdl) bdl.onclick = async () => {
-          bdl.disabled = true; bdl.textContent = "Descargando...";
-          try {
-            await window.actualizacion.actualizar();
-            await pintarUpd();
-          } catch(e){ $("#srv-upd-msg").textContent = "❌ " + e.message; await pintarUpd(); }
-        };
+    if (tienePuente) {
+      const v = await window.actualizacion.version().catch(() => null);
+      if (v && v.version) verApp = String(v.version);
+    }
   } catch {}
+  let verSrv = "?";
+  try {
+    const r = await fetch(location.origin + "/api/health").catch(() => null);
+    const d = r ? await r.json().catch(() => null) : null;
+    if (d && d.app === "inventario-banda" && d.version) verSrv = String(d.version);
+  } catch {}
+  let ultima = null, urlSrv = null, urlCli = null, errorRed = false;
+  try {
+    const ctl = new AbortController();
+    const t = setTimeout(() => { try { ctl.abort(); } catch {} }, 10000);
+    let d = null;
+    try {
+      const r = await fetch("https://api.github.com/repos/soportenexadex-glitch/inventario-banda/releases/latest", { headers: { Accept: "application/vnd.github+json" }, signal: ctl.signal });
+      d = await r.json().catch(() => null);
+    } finally { clearTimeout(t); }
+    if (d && /^v?\d+\.\d+\.\d+$/.test(String(d.tag_name || ""))) {
+      ultima = String(d.tag_name).replace(/^v/, "");
+      for (const a of (d.assets || [])) {
+        if (!/setup.*\.exe$/i.test(a.name || "") || !a.browser_download_url) continue;
+        if (/servidor/i.test(a.name)) urlSrv = a.browser_download_url;
+        else if (!urlCli) urlCli = a.browser_download_url;
+      }
+    } else errorRed = true;
+  } catch { errorRed = true; }
+  const hayNueva = !!(ultima && verApp !== "?" && compararVersionesUpd(ultima, verApp) > 0);
+  const hayNuevaSrv = !!(ultima && verSrv !== "?" && compararVersionesUpd(ultima, verSrv) > 0);
+  try {
+    box.innerHTML = '<h4>Actualizaciones</h4>'
+      + "<p>Esta app: <b>" + (verApp === "?" ? "?" : "v" + esc(verApp)) + "</b> · Servidor: <b>" + (verSrv === "?" ? "?" : "v" + esc(verSrv)) + "</b>" + (ultima ? " · Última: <b>v" + esc(ultima) + "</b>" : "") + "</p>"
+      + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
+      + '<button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>'
+      + (tienePuente && hayNueva ? '<button id="srv-upd-go" class="primary small">Actualizar ahora</button>' : "")
+      + '<span id="srv-upd-msg" class="muted">' + (errorRed ? "⚠️ Sin conexión con GitHub." : "") + "</span>"
+      + "</div>"
+      + (!tienePuente && ultima ? "<p>Hay versión nueva (<b>v" + esc(ultima) + "</b>). Para instalarla abre la <b>app instalada</b> en este equipo (ahí sale el aviso) o descárgala: " + (urlSrv ? '<a href="' + esc(urlSrv) + '">Servidor</a>' : "") + (urlSrv && urlCli ? " · " : "") + (urlCli ? '<a href="' + esc(urlCli) + '">Cliente</a>' : "") + "</p>" : "")
+      + (tienePuente ? "<p class=\"muted\">Al abrir la app se comprueba solo y te avisa abajo a la derecha si hay versión nueva. Tú decides cuándo pulsar \"Actualizar ahora\": descarga, reinicia e instala sin asistente.</p>" : "<p class=\"muted\">Estás en el navegador: aquí solo se informa. La instalación se hace desde la app instalada.</p>")
+      + (hayNuevaSrv ? "<p style=\"color:#b00020;font-weight:bold\">⚠️ El servidor va por la v" + esc(verSrv) + " y hay una v" + esc(ultima) + ": actualízalo para no quedarse atrás.</p>" : "");
+    document.getElementById("srv-upd-check").onclick = async () => {
+      document.getElementById("srv-upd-msg").textContent = "Comprobando...";
+      try { if (tienePuente) await window.actualizacion.comprobar(); } catch(e){ document.getElementById("srv-upd-msg").textContent = "❌ " + e.message; return; }
+      await pintarUpd();
+      const m2 = document.getElementById("srv-upd-msg");
+      if (m2) m2.textContent = ultima ? ("Última: v" + ultima) : (errorRed ? "⚠️ Sin conexión con GitHub." : "✅ Estás al día");
+    };
+    const bgo = document.getElementById("srv-upd-go");
+    if (bgo) bgo.onclick = async () => {
+      bgo.disabled = true; bgo.textContent = "Actualizando...";
+      try { await window.actualizacion.actualizar(); await pintarUpd(); }
+      catch(e){ const m2 = document.getElementById("srv-upd-msg"); if (m2) m2.textContent = "❌ " + e.message; }
+    };
+  } catch {}
+}
+function compararVersionesUpd(a, b){
+  const pa = String(a || "").split(".").map(x => parseInt(x, 10) || 0);
+  const pb = String(b || "").split(".").map(x => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
 }
 
 /* ---------- Panel admin: Solicitudes de registro ---------- */
