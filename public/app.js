@@ -150,13 +150,17 @@ $("#btn-logout").onclick = () => {
     const bi = toast.querySelector("[data-upd-instalar]");
     if (bi) bi.onclick = () => { bi.disabled = true; bi.textContent = "Instalando..."; window.actualizacion.instalar(); };
   };
-  window.actualizacion.onCambio((s) => {
+  window.actualizacion.onCambio(pintarAvisoUpd);
+  // Al abrir CADA ventana se pide el estado actual: si ya había update
+  // detectada antes de abrir, el aviso sale igual (no solo ante cambios).
+  window.actualizacion.estado().then(pintarAvisoUpd).catch(() => {});
+  function pintarAvisoUpd(s) {
     if (!s) return;
     if (s.listo) mostrar(`🎺 Actualización ${esc(s.disponible || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
     else if (s.disponible && s.descargando) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
     else if (s.disponible) mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
     else if (!s.disponible) { if (toast) toast.style.display = "none"; }
-  });
+  }
 })();
 /* ----- Menú de actualizaciones (para todos): se abre al pulsar la insignia inferior ----- */
 window.addEventListener("upd:abrir", () => abrirModalUpd());
