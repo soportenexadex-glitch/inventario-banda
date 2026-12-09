@@ -1,5 +1,6 @@
 INVENTARIO BANDA - INSTALACIÓN (sin comandos, todo con clic)
 =============================================================
+Versión 2.43.0 (actualización de prueba del aviso automático)
 
 NECESITAS los archivos de esta misma carpeta:
 - "Inventario Banda Servidor Setup X.Y.Z.exe" → SOLO para el PC servidor.
