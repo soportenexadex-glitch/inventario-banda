@@ -2013,7 +2013,7 @@ async function pintarUpd(){
       + '<span id="srv-upd-msg" class="muted">' + (errorRed ? "⚠️ Sin conexión con GitHub." : "") + "</span>"
       + "</div>"
       + (!tienePuente && ultima ? "<p>Hay versión nueva (<b>v" + esc(ultima) + "</b>). Para instalarla abre la <b>app instalada</b> en este equipo (ahí sale el aviso) o descárgala: " + (urlSrv ? '<a href="' + esc(urlSrv) + '">Servidor</a>' : "") + (urlSrv && urlCli ? " · " : "") + (urlCli ? '<a href="' + esc(urlCli) + '">Cliente</a>' : "") + "</p>" : "")
-      + (tienePuente ? "<p class=\"muted\">Al abrir la app se comprueba solo y te avisa abajo a la derecha si hay versión nueva. Tú decides cuándo pulsar \"Actualizar ahora\": descarga, reinicia e instala sin asistente.</p>" : "<p class=\"muted\">Estás en el navegador: aquí solo se informa. La instalación se hace desde la app instalada.</p>")
+      + (tienePuente ? "<p class=\"muted\">Al abrir la app se comprueba solo y te avisa abajo a la derecha si hay versión nueva. Tú decides cuándo pulsar \"Actualizar ahora\": descarga, reinicia e instala sin asistente.</p>" : "<p class=\"muted\">Si ves este aviso es que esta ventana no puede actualizar sola (es un navegador o una app anterior a la 2.33). Instala la app actual desde los enlaces de arriba.</p>")
       + (hayNuevaSrv ? "<p style=\"color:#b00020;font-weight:bold\">⚠️ El servidor va por la v" + esc(verSrv) + " y hay una v" + esc(ultima) + ": actualízalo para no quedarse atrás.</p>" : "");
     document.getElementById("srv-upd-check").onclick = async () => {
       document.getElementById("srv-upd-msg").textContent = "Comprobando...";
