@@ -1,0 +1,63 @@
+{
+  "name": "inventario-banda-app",
+  "version": "2.33.0",
+  "description": "Inventario Banda de Musica - App de escritorio Windows",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "pack": "electron-builder --win --dir",
+    "create-installer": "node build/generate-nsis.js",
+    "dist": "npm run pack && npm run create-installer",
+    "publicar": "node build/publicar.js"
+  },
+  "updateRepo": {
+    "owner": "soportenexadex-glitch",
+    "repo": "inventario-banda"
+  },
+  "dependencies": {
+    "bcryptjs": "^2.4.3",
+    "express": "^4.19.2",
+    "nodemailer": "^6.9.16",
+    "pdfkit": "^0.21.0"
+  },
+  "devDependencies": {
+    "electron": "^44.5.1",
+    "electron-builder": "^25.0.0"
+  },
+  "build": {
+    "appId": "com.banda.inventario",
+    "productName": "Inventario Banda",
+    "win": {
+      "icon": "build/icon.ico",
+      "target": [
+        "nsis"
+      ]
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Inventario Banda",
+      "runAfterFinish": true,
+      "script": "build/installer.nsi"
+    },
+    "files": [
+      "main.js",
+      "backend.js",
+      "preload.js",
+      "updater.js",
+      "public/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      "build/icon.ico"
+    ],
+    "asar": true
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}

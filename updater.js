@@ -1,0 +1,57 @@
+// Auto-actualización sin dependencias: comprueba el último release de GitHub,
+// descarga el Setup y lo deja listo para instalación silenciosa al reiniciar.
+const fs = require("fs");
+const path = require("path");
+const stream = require("stream");
+const { promisify } = require("util");
+
+function compararVersiones(a, b) {
+  const pa = String(a || "").split(".").map(x => parseInt(x, 10) || 0);
+  const pb = String(b || "").split(".").map(x => parseInt(x, 10) || 0);
+  for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+    const d = (pa[i] || 0) - (pb[i] || 0);
+    if (d !== 0) return d > 0 ? 1 : -1;
+  }
+  return 0;
+}
+
+async function comprobar(apiUrl, actual) {
+  const r = await fetch(apiUrl, {
+    headers: { "User-Agent": "InventarioBanda", "Accept": "application/vnd.github+json" },
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!r.ok) throw new Error("GitHub respondió " + r.status);
+  const d = await r.json().catch(() => ({}));
+  const version = String(d.tag_name || d.name || "").trim().replace(/^v/i, "");
+  if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("respuesta sin versión válida");
+  const asset = (d.assets || []).find(a => /setup.*\.exe$/i.test(a.name || "")) || {};
+  return {
+    hay: compararVersiones(version, actual) > 0,
+    version,
+    notas: String(d.body || "").slice(0, 2000),
+    setupUrl: asset.browser_download_url || null,
+    tamano: asset.size || 0,
+  };
+}
+
+async function descargar(url, destino, onProgreso) {
+  const r = await fetch(url, { headers: { "User-Agent": "InventarioBanda" }, signal: AbortSignal.timeout(60000) });
+  if (!r.ok || !r.body) throw new Error("descarga: HTTP " + r.status);
+  const total = Number(r.headers.get("content-length")) || 0;
+  await fs.promises.mkdir(path.dirname(destino), { recursive: true });
+  const f = fs.createWriteStream(destino);
+  let hecho = 0;
+  const { Readable } = require("stream");
+  const contar = new (require("stream").Transform)({
+    transform(trozo, _enc, cb) {
+      hecho += trozo.length;
+      try { if (onProgreso) onProgreso(total ? Math.round((hecho / total) * 100) : 0); } catch {}
+      cb(null, trozo);
+    },
+  });
+  await promisify(stream.pipeline)(Readable.fromWeb(r.body), contar, f);
+  if (total && hecho !== total) throw new Error(`descarga incompleta (${hecho}/${total})`);
+  return destino;
+}
+
+module.exports = { compararVersiones, comprobar, descargar };

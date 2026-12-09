@@ -1,0 +1,22 @@
+INVENTARIO BANDA - App de escritorio
+====================================
+
+INSTALACIÓN (una sola vez):
+1. Ejecuta "Inventario Banda Setup.exe"
+2. Sigue el asistente (Siguiente, Siguiente, Instalar)
+3. Se crea un icono en el escritorio
+
+USO DIARIO:
+- Doble clic en el icono "Inventario Banda"
+- Entra con usuario: admin  /  contraseña: admin123
+- ¡Cambia la contraseña en cuanto entres!
+
+TUS DATOS:
+- Se guardan automáticamente en tu PC, no necesitas internet.
+- Para copia de seguridad, copia esta carpeta:
+    C:\Users\[tu-usuario]\AppData\Roaming\Inventario Banda\datos
+
+NOTAS:
+- No necesitas instalar nada más (ni Node, ni navegador).
+- Si Windows muestra un aviso de "origen desconocido", pulsa
+  "Más información" y "Ejecutar de todas formas".

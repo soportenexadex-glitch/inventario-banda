@@ -1,0 +1,44 @@
+!include "LogicLib.nsh"
+!include "nsDialogs.nsh"
+
+; Our variable for desktop shortcut option
+Var CreateDesktopShortcutOpt
+
+!macro customInstall
+  ; Create desktop shortcut if the user selected it
+  ${If} $$CreateDesktopShortcutOpt == 1
+    CreateShortCut "$$DESKTOP\Inventario Banda.lnk" "$$INSTDIR\Inventario Banda.exe"
+  ${EndIf}
+!macroend
+
+!macro customUnInstall
+  Delete "$$DESKTOP\Inventario Banda.lnk"
+!macroend
+
+Function .onInit
+  ; Initialize our variable to 1 (checked by default)
+  StrCpy $$CreateDesktopShortcutOpt 1
+FunctionEnd
+
+Function CreateDesktopShortcutPage
+  nsDialogs::Create 1018
+  Pop $$0
+
+  ${NSD_CreateLabel} 0 0 100% 12u "Opciones adicionales"
+  Pop $$0
+
+  ${NSD_CreateCheckbox} 15u 20u 100% 12u "Crear acceso directo en el escritorio"
+  Pop $$CreateDesktopShortcutCtrl
+  SendMessage $$CreateDesktopShortcutCtrl $${BM_SETCHECK} $${BST_CHECKED} 0
+
+  nsDialogs::Show
+FunctionEnd
+
+Function CreateDesktopShortcutPageLeave
+  ${NSD_GetState} $$CreateDesktopShortcutCtrl $$CreateDesktopShortcutOpt
+FunctionEnd
+
+; Insert our custom page after the directory page
+!define MUI_PAGE_CUSTOMFUNCTION_PRE CreateDesktopShortcutPage
+!define MUI_PAGE_CUSTOMFUNCTION_LEAVE CreateDesktopShortcutPageLeave
+!insertmacro MUI_PAGE_CUSTOM CreateDesktopShortcutPage CreateDesktopShortcutPageLeave

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Servidor — Inventario Banda</title>
+<style>
+  body { font-family: system-ui, sans-serif; background: #f4efe4; color: #333; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+  .card { background: #fff; border-radius: 12px; padding: 28px; max-width: 460px; width: 90%; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
+  h2 { margin-top: 0; }
+  label { display: block; margin: 12px 0 4px; font-weight: bold; }
+  input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
+  .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  button { padding: 10px 16px; border-radius: 8px; border: 1px solid #999; background: #fff; cursor: pointer; font-size: 14px; }
+  button.primary { background: #1a73e8; color: #fff; border-color: #1a73e8; font-weight: bold; }
+  .muted { color: #666; font-size: 13px; }
+  #msg { margin-top: 12px; min-height: 20px; }
+  #msg.ok { color: #1a7f37; font-weight: bold; }
+  #msg.error { color: #b00020; font-weight: bold; }
+</style>
+</head>
+<body>
+<div class="card">
+  <h2>⚙️ Servidor central</h2>
+  <p id="estado" class="muted">Comprobando...</p>
+  <label>Dirección del servidor central</label>
+  <input id="url" placeholder="ej. 192.168.1.50" autocomplete="off">
+  <div class="row">
+    <button id="btn-probar">Probar</button>
+    <button id="btn-guardar" class="primary">Guardar y conectar</button>
+    <button id="btn-reintentar">Reintentar</button>
+    <button id="btn-volver" style="display:none">← Volver al login</button>
+  </div>
+  <p id="msg"></p>
+  <p class="muted">Este ajuste es de este equipo. Si no sabes la dirección, pídela al administrador de la banda.</p>
+</div>
+<script>
+(function(){
+  var msg = function(t, cls){ var m = document.getElementById("msg"); m.textContent = t; m.className = cls || ""; };
+  if (!window.ajustesServidor) {
+    document.getElementById("estado").textContent = "Esta pantalla solo funciona dentro de la app de escritorio.";
+    return;
+  }
+  window.ajustesServidor.get().then(function(r){
+    if (r && r.servidor) {
+      document.getElementById("url").value = r.servidor;
+      document.getElementById("estado").textContent = "Servidor configurado: " + r.servidor + " (ahora sin conexión).";
+    } else {
+      document.getElementById("estado").textContent = "Aún no hay servidor configurado en este equipo.";
+    }
+    if (r && r.puedeVolver) document.getElementById("btn-volver").style.display = "";
+  });
+  document.getElementById("btn-probar").onclick = function(){
+    var url = document.getElementById("url").value.trim();
+    msg("Probando...", "");
+    window.ajustesServidor.probar(url).then(function(res){
+      if (res && res.ok) msg("Servidor accesible. Pulsa «Guardar y conectar».", "ok");
+      else msg((res && res.error) || "No responde.", "error");
+    });
+  };
+  document.getElementById("btn-guardar").onclick = function(){
+    var url = document.getElementById("url").value.trim();
+    msg("Guardando y conectando...", "");
+    window.ajustesServidor.guardar(url).then(function(res){
+      if (res && res.ok) msg("Conectado. Cargando...", "ok");
+      else msg((res && res.error) || "No se pudo guardar.", "error");
+    });
+  };
+  document.getElementById("btn-reintentar").onclick = function(){
+    msg("Reintentando...", "");
+    window.ajustesServidor.reintentar().then(function(res){
+      if (res && res.ok) msg("Conectado. Cargando...", "ok");
+      else msg((res && res.error) || "Sigue sin conexión.", "error");
+    });
+  };
+  document.getElementById("btn-volver").onclick = function(){
+    window.ajustesServidor.volver().then(function(res){
+      if (!res || !res.ok) msg("No hay pantalla anterior.", "error");
+    });
+  };
+})();
+</script>
+</body>
+</html>

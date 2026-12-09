@@ -1,0 +1,68 @@
+INVENTARIO BANDA - INSTALACIÓN (sin comandos, todo con clic)
+=============================================================
+
+NECESITAS: el archivo "Inventario Banda Setup X.Y.Z.exe" y, según el equipo,
+los scripts que hay junto a él en esta misma carpeta.
+
+-------------------------------------------------------------
+A) PC DEL SERVIDOR (el de la asociación, siempre encendido)
+-------------------------------------------------------------
+1. Ejecuta "Inventario Banda Setup X.Y.Z.exe" y sigue el asistente.
+   Si Windows muestra "Windows protegió su PC" (pantalla azul),
+   pulsa "Más información" y "Ejecutar de todas formas".
+   (La app no tiene certificado de pago; es normal ese aviso.)
+
+2. Abre la app. La primera vez entra con:
+     Usuario: admin   Contraseña: admin123
+   Cambia esa contraseña cuanto antes (Admin -> Usuarios).
+
+3. Si vienes de otro PC: Admin -> Copia de seguridad -> Restaurar
+   y elige el fichero de copia. Ya están todos los datos.
+
+4. Admin -> SMTP -> URL pública: pon https://tudominio.es
+   (o la IP local para pruebas) y guarda.
+
+5. Cierra la app y haz doble clic en "activar-servidor.bat".
+   Desde ese momento el servidor arranca solo al encender el PC,
+   sin abrir ninguna ventana (solo queda el icono junto al reloj).
+
+6. Comprueba desde un móvil (con wifi): http://IP-DE-ESTE-PC:3000
+   La IP sale en Admin -> Servidor -> Acceso desde otros PCs.
+
+Para deshacer el arranque automático: "desactivar-servidor.bat".
+
+-------------------------------------------------------------
+B) PC DE UN INTEGRANTE (cliente)
+-------------------------------------------------------------
+1. Instala "Inventario Banda Setup X.Y.Z.exe" (mismo aviso azul
+   de Windows: Más información -> Ejecutar de todas formas).
+
+2. Haz doble clic en "configurar-cliente.bat", escribe la dirección
+   del servidor (ej. 192.168.0.20) y pulsa Enter.
+   El script comprueba que conecta y lo deja apuntado.
+
+3. Abre la app y entra con tu usuario. Listo: ves los datos
+   del servidor. Si el servidor está apagado, la app te lo dice
+   en vez de enseñarte datos vacíos.
+
+Si algún día cambia la dirección del servidor, repite el paso 2.
+
+-------------------------------------------------------------
+ACTUALIZACIONES AUTOMÁTICAS
+-------------------------------------------------------------
+La app comprueba sola si hay versión nueva al arrancar (y cada 6 horas).
+Si la hay, la descarga y abajo a la derecha aparece "Reiniciar y
+actualizar": al pulsar se instala SIN asistente (sin siguiente-siguiente)
+y la app se cierra. Vuelve a abrirla y ya está actualizada.
+Si el PC estaba con arranque automático, en el siguiente encendido ya
+arranca actualizado.
+Comprobación manual: Admin -> Servidor -> Actualizaciones.
+
+-------------------------------------------------------------
+NOTAS
+-------------------------------------------------------------
+- La primera vez que otro equipo se conecte, Windows pedirá
+  permiso en el PC servidor: acepta en redes privadas.
+- Todos en la misma red (mismo wifi) o con el dominio configurado.
+- Copias de seguridad: Admin -> Copia de seguridad -> Descargar,
+  una vez por semana como mínimo, y guarda el fichero fuera del PC.
