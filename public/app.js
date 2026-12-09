@@ -133,7 +133,7 @@ $("#btn-logout").onclick = () => {
   // ...y después se avisa al servidor en segundo plano
   if (t) api("/api/logout", {method:"POST"}).catch(()=>{});
 };
-/* ----- Auto-actualización: aviso abajo a la derecha (solo app instalada) ----- */
+/* ----- Auto-actualización: aviso fijo abajo a la IZQUIERDA (solo app instalada) ----- */
 (function(){
   if (!window.actualizacion) return;
   let toast = null;
@@ -141,7 +141,7 @@ $("#btn-logout").onclick = () => {
     if (!toast) {
       toast = document.createElement("div");
       toast.id = "upd-toast";
-      toast.style.cssText = "position:fixed;right:14px;bottom:56px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
+      toast.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
       document.body.appendChild(toast);
     }
     toast.innerHTML = html; toast.style.display = "";
@@ -154,7 +154,7 @@ $("#btn-logout").onclick = () => {
     if (!s) return;
     if (s.listo) mostrar(`🎺 Actualización ${esc(s.disponible || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
     else if (s.disponible && s.descargando) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
-    else if (s.disponible) mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para actualizar.</b><br><span class="muted" style="color:#ccc">Versión ${esc(s.disponible)} (tienes la v${esc(s.actual || "?")})</span><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
+    else if (s.disponible) mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
     else if (!s.disponible) { if (toast) toast.style.display = "none"; }
   });
 })();

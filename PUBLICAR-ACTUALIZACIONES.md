@@ -25,12 +25,11 @@ colgar la versión nueva en GitHub para que les llegue.
 ## Cómo llega al usuario
 
 - Al abrir la app comprueba el último release (y cada 6 h).
-- Si hay versión mayor, la descarga en segundo plano.
-- Abajo a la derecha sale "Reiniciar y actualizar": al pulsar se
-  instala en silencio (sin asistente) y la app se cierra.
-- Al salir con actualización pendiente también se instala.
-- Servidor sin ventana: se instala al salir; si tiene arranque
-  automático, el siguiente encendido ya va actualizado.
+- Si hay versión mayor, abajo a la izquierda sale fijo: "Nueva
+  actualización disponible, pulse aquí para reiniciar e instalar
+  la update", con el botón "Actualizar ahora". Nada se descarga
+  ni se instala solo: al pulsar descarga, reinicia e instala en
+  silencio (sin asistente) y la app se cierra.
 
 ## Notas
 

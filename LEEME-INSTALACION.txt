@@ -1,6 +1,6 @@
 INVENTARIO BANDA - INSTALACIÓN (sin comandos, todo con clic)
 =============================================================
-Versión 2.43.0 (actualización de prueba del aviso automático)
+Versión 2.46.0.
 
 NECESITAS los archivos de esta misma carpeta:
 - "Inventario Banda Servidor Setup X.Y.Z.exe" → SOLO para el PC servidor.
@@ -58,12 +58,11 @@ Si algún día cambia la dirección del servidor, repite el paso 2.
 ACTUALIZACIONES AUTOMÁTICAS
 -------------------------------------------------------------
 La app comprueba sola si hay versión nueva al arrancar (y cada 6 horas).
-Si la hay, te avisa abajo a la derecha: tú decides cuándo pulsar
-"Descargar" y luego "Reiniciar y actualizar", que instala SIN asistente
-(sin siguiente-siguiente) y la app se cierra. Vuelve a abrirla y ya está
-actualizada.
-Si el PC estaba con arranque automático, en el siguiente encendido ya
-arranca actualizado.
+Si la hay, abajo a la izquierda sale fijo: "Nueva actualización
+disponible, pulse aquí para reiniciar e instalar la update", con el
+botón "Actualizar ahora". Nada se descarga ni se instala solo: al
+pulsar, descarga, reinicia e instala SIN asistente (sin siguiente-siguiente)
+y la app se cierra. Vuelve a abrirla y ya está actualizada.
 Comprobación manual: Admin -> Servidor -> Actualizaciones.
 
 -------------------------------------------------------------

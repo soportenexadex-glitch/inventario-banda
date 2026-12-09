@@ -184,8 +184,6 @@ function salirDefinitivo() {
   if (saliendo) { try { app.exit(0); } catch {} return; }
   saliendo = true;
   try { if (intervaloReintento) clearInterval(intervaloReintento); } catch {}
-  // Actualización pendiente: instalarla al salir (silencioso, sin asistente)
-  if (upd.listo && upd.archivo) { updInstalar({ avisar: false }); return; }
   setTimeout(() => { try { app.exit(0); } catch { try { process.exit(0); } catch {} } }, 2500);
   (async () => {
     try { if (tray) tray.destroy(); } catch {}
@@ -230,9 +228,16 @@ async function updComprobar() {
       if (res.hay && !res.setupUrl) { upd.error = "Hay versión nueva pero sin instalador publicado"; log("Updater:", upd.error); }
       else log("Updater: sin novedades");
     } else {
-      // Solo avisa: la descarga la pide el usuario con "Descargar"
+      // Con ventana: solo avisar, la descarga la pide el usuario.
+      // Sin ventana (servidor en segundo plano): descargar e instalar solo.
       upd.disponible = res.version;
       upd.setupUrl = res.setupUrl;
+      if (!ventanaMostrada) {
+        log("Updater: disponible versión", res.version, "(sin ventana: descargando solo)");
+        upd.comprobando = false; updEmitir();
+        await updDescargar();
+        return { ok: true };
+      }
       log("Updater: disponible versión", res.version, "(pendiente de descarga)");
     }
   } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
@@ -265,11 +270,6 @@ async function updDescargar() {
     log("Updater: lista versión", upd.disponible);
   } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
   upd.descargando = false; updEmitir();
-  // Sin ventana a la vista no hay quien pulse nada: instalar solo
-  if (upd.listo && !ventanaMostrada) {
-    log("Updater: auto-instalando (sin ventana)");
-    await updInstalar({ avisar: false });
-  }
   return { ok: true };
 }
 async function updInstalar({ avisar } = {}) {
