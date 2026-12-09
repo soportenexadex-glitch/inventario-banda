@@ -18,6 +18,8 @@ process.on("unhandledRejection", e => { try { log("UNHANDLED:", (e && (e.stack |
 
 const PUERTO_SERVIDOR = 3000;
 const MODO_FONDO = process.argv.includes("--servidor");
+/* El instalador de cliente no incluye backend: este equipo solo puede ser cliente */
+const SIN_BACKEND = !fs.existsSync(path.join(__dirname, "backend.js"));
 const PAGINA_CONFIG = path.join(__dirname, "public", "cliente.html");
 const URL_VALIDA = /^https?:\/\/[^\/\s]+(:\d+)?$/;
 /* localhost/127.0.0.1 nunca es un central válido: en cliente no hay nada sirviendo ahí */
@@ -108,7 +110,7 @@ let esCliente = false; // true: este equipo solo muestra el central, no gestiona
 
 function leerClienteArchivo(dataDir) {
   const j = leerJsonSinBOM(path.join(dataDir, "cliente.json"));
-  const s = String(j?.servidor || "").trim().replace(/\/+$/, "");
+  const s = normalizarUrl(String(j?.servidor || ""));
   return URL_VALIDA.test(s) ? s : null;
 }
 function escribirClienteArchivo(dataDir, servidor) {
@@ -154,7 +156,9 @@ async function mostrarConfiguracion() {
 function actualizarBandeja() {
   if (!tray) return;
   try {
-    tray.setToolTip(esCliente ? ("Inventario Banda (cliente de " + String(baseUrl || "").replace(/\/+$/, "") + ")") : "Inventario Banda (servidor activo)");
+    const etiqueta = !esCliente ? "Inventario Banda (servidor activo)"
+      : (mostrarConfig ? "Inventario Banda (cliente, sin conexión)" : ("Inventario Banda (cliente de " + String(baseUrl || "").replace(/\/+$/, "") + ")"));
+    tray.setToolTip(etiqueta);
     tray.setContextMenu(Menu.buildFromTemplate([
       {label: "Abrir Inventario Banda", click: abrirVentana},
       {type: "separator"},
@@ -371,25 +375,39 @@ async function start() {
     app.on("window-all-closed", () => {});
     return;
   }
+  if (SIN_BACKEND) {
+    // Instalador de cliente: este equipo no tiene backend propio
+    esCliente = true;
+    log("Modo cliente (sin backend propio)");
+    mostrarConfig = true;
+    crearBandeja();
+    if (!MODO_FONDO) await mostrarConfiguracion();
+    app.on("window-all-closed", () => {});
+    return;
+  }
 
   if (await nuestroBackend(PUERTO_SERVIDOR)) {
     log("Reutilizando backend del modo servidor en puerto", PUERTO_SERVIDOR);
   } else if (!(await puertoOcupado(PUERTO_SERVIDOR))) {
     process.env.PORT = String(PUERTO_SERVIDOR);
-    try {
-      backendMod = require("./backend.js");
-    } catch (e) {
-      log("ERROR backend:", e && e.message);
+    if (!SIN_BACKEND) {
+      try {
+        backendMod = require("./backend.js");
+      } catch (e) {
+        log("ERROR backend:", e && e.message);
+      }
     }
   } else {
     // El 3000 lo ocupa otro programa: modo solo-local en otro puerto
     puerto = await freePort(PUERTO_SERVIDOR + 1);
     process.env.PORT = String(puerto);
     log("AVISO: puerto 3000 ocupado por otro programa, modo solo-local en", puerto);
-    try {
-      backendMod = require("./backend.js");
-    } catch (e) {
-      log("ERROR backend:", e && e.message);
+    if (!SIN_BACKEND) {
+      try {
+        backendMod = require("./backend.js");
+      } catch (e) {
+        log("ERROR backend:", e && e.message);
+      }
     }
   }
 

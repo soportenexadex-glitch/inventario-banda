@@ -1,13 +1,14 @@
 {
   "name": "inventario-banda-app",
-  "version": "2.33.0",
+  "version": "2.34.0",
   "description": "Inventario Banda de Musica - App de escritorio Windows",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "pack": "electron-builder --win --dir",
+    "pack:client": "electron-builder --win --dir --config build/electron-client.json",
     "create-installer": "node build/generate-nsis.js",
-    "dist": "npm run pack && npm run create-installer",
+    "dist": "npm run pack && npm run pack:client && npm run create-installer",
     "publicar": "node build/publicar.js"
   },
   "updateRepo": {

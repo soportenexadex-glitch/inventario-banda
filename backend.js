@@ -1508,7 +1508,7 @@ function normalizarUrlCliente(u) {
 function leerCliente(){
   try {
     const j = JSON.parse(require("fs").readFileSync(CLIENTE_FILE, "utf8").trim());
-    const s = String(j?.servidor || "").trim().replace(/\/+$/, "");
+    const s = normalizarUrlCliente(String(j?.servidor || ""));
     if (/^https?:\/\/[^\/\s]+(:\d+)?$/.test(s)) return s;
   } catch {}
   return null;

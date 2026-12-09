@@ -1,0 +1,26 @@
+{
+  "appId": "com.banda.inventario.cliente",
+  "productName": "Inventario Banda",
+  "directories": { "output": "dist-client" },
+  "asar": true,
+  "extraResources": ["build/icon.ico"],
+  "win": { "icon": "build/icon.ico", "target": ["nsis"] },
+  "nsis": {
+    "oneClick": false,
+    "perMachine": false,
+    "allowToChangeInstallationDirectory": true,
+    "createDesktopShortcut": false,
+    "createStartMenuShortcut": true,
+    "shortcutName": "Inventario Banda",
+    "runAfterFinish": true
+  },
+  "files": [
+    "main.js",
+    "preload.js",
+    "updater.js",
+    "public/**/*",
+    "package.json",
+    "!node_modules/**/*",
+    "!node_modules"
+  ]
+}

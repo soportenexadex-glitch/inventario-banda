@@ -13,8 +13,8 @@ Unicode true
 
 ; Application info
 Name "{{PRODUCT_NAME}}"
-OutFile "{{PRODUCT_FILENAME}} Setup {{VERSION}}.exe"
-InstallDir "$LOCALAPPDATA\{{PRODUCT_NAME}}"
+OutFile "{{INSTALLER_NAME}}"
+InstallDir "$LOCALAPPDATA\{{INSTALL_SUBDIR}}"
 InstallDirRegKey HKCU "Software\{{APP_ID}}" ""
 RequestExecutionLevel user
 
@@ -29,8 +29,15 @@ SetCompressor /SOLID zlib
 ; Custom desktop shortcut page (inserted after directory page)
 Var CreateDesktopShortcutOpt
 Var CreateDesktopShortcutCtrl
+!ifdef MODO_CLIENTE
+Var ServidorInicial
+Var ServidorCtrl
+!endif
 
 Page Custom CreateDesktopShortcutPageShow CreateDesktopShortcutPageLeave
+!ifdef MODO_CLIENTE
+Page Custom ClienteServidorPageShow ClienteServidorPageLeave
+!endif
 
 !insertmacro MUI_PAGE_INSTFILES
 !insertmacro MUI_PAGE_FINISH
@@ -51,10 +58,25 @@ Page Custom CreateDesktopShortcutPageShow CreateDesktopShortcutPageLeave
   create_shortcut:
     CreateShortCut "$DESKTOP\{{PRODUCT_NAME}}.lnk" "$INSTDIR\{{PRODUCT_FILENAME}}.exe"
   done:
+  !ifdef MODO_SERVIDOR
+    ; El servidor arranca solo con Windows, sin ventana (modo fondo).
+    ; Misma entrada que usan la app y activar-servidor.bat.
+    WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "InventarioBanda" '"$INSTDIR\{{PRODUCT_FILENAME}}.exe" --servidor'
+  !endif
+  !ifdef MODO_CLIENTE
+    ; El cliente queda apuntado al servidor central (si se indicó en el asistente)
+    ${If} $ServidorInicial != ""
+      CreateDirectory "$APPDATA\inventario-banda-app\datos"
+      FileOpen $0 "$APPDATA\inventario-banda-app\datos\cliente.json" w
+      FileWrite $0 '{"servidor":"$ServidorInicial"}'
+      FileClose $0
+    ${EndIf}
+  !endif
 !macroend
 
 !macro customUnInstall
   Delete "$DESKTOP\{{PRODUCT_NAME}}.lnk"
+  DeleteRegValue HKCU "Software\Microsoft\Windows\CurrentVersion\Run" "InventarioBanda"
   Delete "$SMPROGRAMS\{{PRODUCT_NAME}}.lnk"
   RMDir /r "$INSTDIR"
 !macroend
@@ -78,10 +100,32 @@ Function CreateDesktopShortcutPageLeave
   ${NSD_GetState} $CreateDesktopShortcutCtrl $CreateDesktopShortcutOpt
 FunctionEnd
 
+!ifdef MODO_CLIENTE
+; Página del instalador de cliente: dirección del servidor central.
+; También admite /SERVIDOR=http://... por línea de comandos (instalación silenciosa).
+Function ClienteServidorPageShow
+  nsDialogs::Create 1018
+  Pop $0
+  ${NSD_CreateLabel} 0 0 100% 28u "Dirección del servidor central (ej. 192.168.1.50). Puedes dejarlo vacío y configurarlo después con el engranaje de la app."
+  Pop $0
+  ${NSD_CreateText} 0 32u 100% 14u "$ServidorInicial"
+  Pop $ServidorCtrl
+FunctionEnd
+Function ClienteServidorPageLeave
+  ${NSD_GetText} $ServidorCtrl $ServidorInicial
+FunctionEnd
+!endif
+
 ; Initialize
 Function .onInit
   ; Initialize our variable to 1 (checked by default)
   StrCpy $CreateDesktopShortcutOpt 1
+  !ifdef MODO_CLIENTE
+    StrCpy $ServidorInicial ""
+    ${GetParameters} $0
+    ClearErrors
+    ${GetOptions} $0 "/SERVIDOR=" $ServidorInicial
+  !endif
 FunctionEnd
 
 ; Installer sections

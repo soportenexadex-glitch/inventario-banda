@@ -16,7 +16,8 @@ colgar la versión nueva en GitHub para que les llegue.
 
 ## Publicar versión nueva
 
-1. Subir versión en `package.json`, `npm run dist` (genera el Setup).
+1. Subir versión en `package.json`, `npm run dist` (genera los dos Setup:
+   servidor y cliente).
 2. `npm run publicar` (usa `gh`; con `-- --dry-run` para ensayar).
    Crea el release `vX.Y.Z` y sube el instalador + scripts + LEEME.
 3. Comprobar en GitHub que el release existe con sus archivos.
@@ -33,6 +34,6 @@ colgar la versión nueva en GitHub para que les llegue.
 
 ## Notas
 
-- No hay versiones parciales: siempre instalador completo (~160 MB).
+- No hay versiones parciales: siempre instaladores completos (~160 MB cada uno).
 - Si GitHub no responde, la app sigue funcionando igual (avisa en log).
 - Comprobación manual: Admin -> Servidor -> Actualizaciones.

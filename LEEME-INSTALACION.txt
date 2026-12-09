@@ -1,13 +1,15 @@
 INVENTARIO BANDA - INSTALACIÓN (sin comandos, todo con clic)
 =============================================================
 
-NECESITAS: el archivo "Inventario Banda Setup X.Y.Z.exe" y, según el equipo,
-los scripts que hay junto a él en esta misma carpeta.
+NECESITAS los archivos de esta misma carpeta:
+- "Inventario Banda Servidor Setup X.Y.Z.exe" → SOLO para el PC servidor.
+- "Inventario Banda Setup X.Y.Z.exe" → para los PCs de los integrantes.
+- Los .bat y este LEEME como apoyo.
 
 -------------------------------------------------------------
 A) PC DEL SERVIDOR (el de la asociación, siempre encendido)
 -------------------------------------------------------------
-1. Ejecuta "Inventario Banda Setup X.Y.Z.exe" y sigue el asistente.
+1. Ejecuta "Inventario Banda Servidor Setup X.Y.Z.exe" y sigue el asistente.
    Si Windows muestra "Windows protegió su PC" (pantalla azul),
    pulsa "Más información" y "Ejecutar de todas formas".
    (La app no tiene certificado de pago; es normal ese aviso.)
@@ -22,24 +24,28 @@ A) PC DEL SERVIDOR (el de la asociación, siempre encendido)
 4. Admin -> SMTP -> URL pública: pon https://tudominio.es
    (o la IP local para pruebas) y guarda.
 
-5. Cierra la app y haz doble clic en "activar-servidor.bat".
-   Desde ese momento el servidor arranca solo al encender el PC,
-   sin abrir ninguna ventana (solo queda el icono junto al reloj).
+5. El instalador ya deja el arranque automático puesto: al encender
+   el PC, el servidor arranca solo sin abrir ninguna ventana
+   (solo queda el icono junto al reloj). Si algún día lo quieres
+   quitar: "desactivar-servidor.bat" (y para volver a ponerlo,
+   "activar-servidor.bat").
 
 6. Comprueba desde un móvil (con wifi): http://IP-DE-ESTE-PC:3000
    La IP sale en Admin -> Servidor -> Acceso desde otros PCs.
-
-Para deshacer el arranque automático: "desactivar-servidor.bat".
 
 -------------------------------------------------------------
 B) PC DE UN INTEGRANTE (cliente)
 -------------------------------------------------------------
 1. Instala "Inventario Banda Setup X.Y.Z.exe" (mismo aviso azul
    de Windows: Más información -> Ejecutar de todas formas).
+   Durante la instalación te pide la dirección del servidor
+   (ej. 192.168.0.20): escríbela y sigue. Si la dejas vacía,
+   podrás ponerla después con el engranaje de la app.
 
-2. Haz doble clic en "configurar-cliente.bat", escribe la dirección
-   del servidor (ej. 192.168.0.20) y pulsa Enter.
-   El script comprueba que conecta y lo deja apuntado.
+2. Abre la app y entra con tu usuario. Listo: ves los datos
+   del servidor. Si el servidor está apagado, la app te lo dice
+   en vez de enseñarte datos vacíos. ("configurar-cliente.bat"
+   hace lo mismo que el paso 1, por si hay que cambiar la IP.)
 
 3. Abre la app y entra con tu usuario. Listo: ves los datos
    del servidor. Si el servidor está apagado, la app te lo dice

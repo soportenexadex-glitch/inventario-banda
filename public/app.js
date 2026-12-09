@@ -1755,6 +1755,20 @@ async function renderServidor(){
       api("/api/admin/red-local").catch(() => []),
     ]);
     const cli = await api("/api/sistema/cliente").catch(() => ({servidor:null}));
+    // ¿Este equipo es cliente? Se mira el ajuste LOCAL (no el del servidor al que estamos conectados)
+    let shellCliente = null;
+    try { shellCliente = window.ajustesServidor ? await window.ajustesServidor.get().catch(() => null) : null; } catch {}
+    if (shellCliente && shellCliente.servidor) {
+      box.innerHTML = `
+        <div class="cards">
+          <div class="card"><span class="muted">Este equipo</span><b>📥 Cliente</b></div>
+          <div class="card"><span class="muted">Servidor central</span><b>${esc(shellCliente.servidor)}</b></div>
+        </div>
+        <p class="muted">Este equipo solo muestra los datos del servidor central: aquí no hay nada del servidor que tocar. Para cambiar de servidor usa el engranaje ⚙️ del login o <code>configurar-cliente.bat</code>.</p>
+        <div id="srv-upd"></div>`;
+      await pintarUpd();
+      return;
+    }
     const puerto = srv.port || 3000;
     const gestionando = location.host || ("localhost:" + puerto);
     const esCliente = !!srv.esCliente;
@@ -1834,12 +1848,17 @@ async function renderServidor(){
       } catch(e){ $("#srv-cli-msg").textContent = "❌ " + e.message; }
     };
     // Actualizaciones (solo app instalada; en navegador no existe window.actualizacion)
-    if (window.actualizacion) {
-      try {
-        const vu = await window.actualizacion.version().catch(() => ({}));
-        const st = await window.actualizacion.estado().catch(() => ({}));
-        $("#srv-upd").innerHTML = `
-          <h4>Actualizaciones</h4>
+    await pintarUpd();
+  } catch(e){ box.innerHTML = `<p class="muted">❌ ${esc(e.message)}</p>`; }
+}
+async function pintarUpd(){
+  const box = $("#srv-upd");
+  if (!box || !window.actualizacion) return;
+  try {
+    const vu = await window.actualizacion.version().catch(() => ({}));
+    const st = await window.actualizacion.estado().catch(() => ({}));
+    box.innerHTML = `
+      <h4>Actualizaciones</h4>
           <p>Versión instalada: <b>${esc(vu?.version || "?")}</b>${st?.disponible ? ` · disponible: <b>${esc(st.disponible)}</b>${st.listo ? " (descargada)" : ""}` : ""}</p>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>
@@ -1854,9 +1873,7 @@ async function renderServidor(){
             $("#srv-upd-msg").textContent = s2?.error ? "❌ " + s2.error : (s2?.disponible ? `⬇️ Versión ${s2.disponible} (${s2.listo ? "descargada" : "descargando..."})` : "✅ Estás al día");
           } catch(e){ $("#srv-upd-msg").textContent = "❌ " + e.message; }
         };
-      } catch {}
-    }
-  } catch(e){ box.innerHTML = `<p class="muted">❌ ${esc(e.message)}</p>`; }
+  } catch {}
 }
 
 /* ---------- Panel admin: Solicitudes de registro ---------- */
