@@ -145,13 +145,17 @@ $("#btn-logout").onclick = () => {
       document.body.appendChild(toast);
     }
     toast.innerHTML = html; toast.style.display = "";
+    const bd = toast.querySelector("[data-upd-descargar]");
+    if (bd) bd.onclick = () => { bd.disabled = true; bd.textContent = "Descargando..."; window.actualizacion.descargar(); };
     const b = toast.querySelector("[data-upd-instalar]");
     if (b) b.onclick = () => { b.disabled = true; b.textContent = "Instalando..."; window.actualizacion.instalar(); };
   };
   window.actualizacion.onCambio((s) => {
     if (!s) return;
     if (s.listo) mostrar(`🎺 Actualización ${esc(s.disponible || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
-    else if (s.disponible) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
+    else if (s.disponible && s.descargando) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
+    else if (s.disponible) mostrar(`🎺 Hay una actualización disponible: <b>v${esc(s.disponible)}</b> (tienes la v${esc(s.actual || "?")}).<br><button data-upd-descargar class="primary small" style="margin-top:8px">Descargar</button>`);
+    else if (!s.disponible) { if (toast) toast.style.display = "none"; }
   });
 })();
 
@@ -1936,16 +1940,27 @@ async function pintarUpd(){
           <p>Versión instalada: <b>${esc(vu?.version || "?")}</b>${st?.disponible ? ` · disponible: <b>${esc(st.disponible)}</b>${st.listo ? " (descargada)" : ""}` : ""}</p>
           <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
             <button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>
+            ${st?.disponible && !st.listo ? `<button id="srv-upd-dl" class="primary small">Descargar v${esc(st.disponible)}</button>` : ""}
             <span id="srv-upd-msg" class="muted"></span>
           </div>
-          <p class="muted">Al abrir la app se comprueba solo. Si hay versión nueva se descarga y abajo a la derecha sale "Reiniciar y actualizar": al pulsar se instala sin asistente.</p>`;
+          <p class="muted">Al abrir la app se comprueba solo y te avisa si hay versión nueva. La descarga e instalación las decides tú: nada se instala solo.</p>`;
         $("#srv-upd-check").onclick = async () => {
           $("#srv-upd-msg").textContent = "Comprobando...";
           try {
             await window.actualizacion.comprobar();
             const s2 = await window.actualizacion.estado().catch(() => ({}));
-            $("#srv-upd-msg").textContent = s2?.error ? "❌ " + s2.error : (s2?.disponible ? `⬇️ Versión ${s2.disponible} (${s2.listo ? "descargada" : "descargando..."})` : "✅ Estás al día");
-          } catch(e){ $("#srv-upd-msg").textContent = "❌ " + e.message; }
+            await pintarUpd();
+            const m2 = $("#srv-upd-msg");
+            if (m2) m2.textContent = s2?.error ? "❌ " + s2.error : (s2?.disponible ? `⬇️ Versión ${s2.disponible} disponible` : "✅ Estás al día");
+          } catch(e){ const m2 = $("#srv-upd-msg"); if (m2) m2.textContent = "❌ " + e.message; }
+        };
+        const bdl = $("#srv-upd-dl");
+        if (bdl) bdl.onclick = async () => {
+          bdl.disabled = true; bdl.textContent = "Descargando...";
+          try {
+            await window.actualizacion.descargar();
+            await pintarUpd();
+          } catch(e){ $("#srv-upd-msg").textContent = "❌ " + e.message; await pintarUpd(); }
         };
   } catch {}
 }

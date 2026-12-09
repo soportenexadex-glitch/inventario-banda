@@ -57,9 +57,10 @@ Si algún día cambia la dirección del servidor, repite el paso 2.
 ACTUALIZACIONES AUTOMÁTICAS
 -------------------------------------------------------------
 La app comprueba sola si hay versión nueva al arrancar (y cada 6 horas).
-Si la hay, la descarga y abajo a la derecha aparece "Reiniciar y
-actualizar": al pulsar se instala SIN asistente (sin siguiente-siguiente)
-y la app se cierra. Vuelve a abrirla y ya está actualizada.
+Si la hay, te avisa abajo a la derecha: tú decides cuándo pulsar
+"Descargar" y luego "Reiniciar y actualizar", que instala SIN asistente
+(sin siguiente-siguiente) y la app se cierra. Vuelve a abrirla y ya está
+actualizada.
 Si el PC estaba con arranque automático, en el siguiente encendido ya
 arranca actualizado.
 Comprobación manual: Admin -> Servidor -> Actualizaciones.

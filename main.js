@@ -192,7 +192,7 @@ function salirDefinitivo() {
 }
 
 /* ---------- Auto-actualización (GitHub releases, instalación silenciosa) ---------- */
-let upd = { comprobando: false, disponible: null, progreso: 0, listo: false, archivo: null, error: null, versionActual: "" };
+let upd = { comprobando: false, disponible: null, descargando: false, progreso: 0, listo: false, archivo: null, error: null, versionActual: "" };
 function repoUpdateCfg() {
   try {
     if (process.env.ANABEL_UPDATE_REPO) {
@@ -210,36 +210,48 @@ function urlUpdateCfg(repo) {
 }
 function updEmitir() {
   try {
-    const { comprobando, disponible, progreso, listo, error } = upd;
-    if (win && !win.isDestroyed()) win.webContents.send("upd:estado", { comprobando, disponible, progreso, listo, error, actual: upd.versionActual });
+    const { comprobando, disponible, descargando, progreso, listo, error } = upd;
+    if (win && !win.isDestroyed()) win.webContents.send("upd:estado", { comprobando, disponible, descargando, progreso, listo, error, actual: upd.versionActual });
   } catch {}
 }
 async function updComprobar() {
   if (!app.isPackaged) { log("Updater: omitido en desarrollo"); return { ok: false, motivo: "dev" }; }
   const repo = repoUpdateCfg();
   if (!repo && !process.env.ANABEL_UPDATE_URL) { log("Updater: sin repo configurado"); return { ok: false, motivo: "sin-repo" }; }
-  if (upd.comprobando || upd.listo) return { ok: true };
+  if (upd.comprobando || upd.descargando || upd.listo) return { ok: true };
   upd.comprobando = true; upd.error = null; updEmitir();
   try {
-    const { comprobar, descargar } = require("./updater.js");
+    const { comprobar } = require("./updater.js");
     const res = await comprobar(urlUpdateCfg(repo), upd.versionActual, SIN_BACKEND ? "cliente" : "servidor");
     if (!res.hay || !res.setupUrl) {
       if (res.hay && !res.setupUrl) { upd.error = "Hay versión nueva pero sin instalador publicado"; log("Updater:", upd.error); }
       else log("Updater: sin novedades");
     } else {
+      // Solo avisa: la descarga la pide el usuario con "Descargar"
       upd.disponible = res.version;
-      const dir = path.join(os.tmpdir(), "inventario-banda-update");
-      fs.mkdirSync(dir, { recursive: true });
-      const destino = path.join(dir, `Inventario Banda Setup ${res.version}.exe`);
-      if (fs.existsSync(destino)) { upd.listo = true; upd.archivo = destino; }
-      else {
-        await descargar(res.setupUrl, destino, (p) => { upd.progreso = p; updEmitir(); });
-        upd.listo = true; upd.archivo = destino;
-      }
-      log("Updater: lista versión", res.version);
+      upd.setupUrl = res.setupUrl;
+      log("Updater: disponible versión", res.version, "(pendiente de descarga)");
     }
   } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
   upd.comprobando = false; updEmitir();
+  return { ok: true };
+}
+async function updDescargar() {
+  if (upd.listo || upd.descargando || !upd.disponible || !upd.setupUrl) return { ok: false };
+  upd.descargando = true; upd.error = null; upd.progreso = 0; updEmitir();
+  try {
+    const { descargar } = require("./updater.js");
+    const dir = path.join(os.tmpdir(), "inventario-banda-update");
+    fs.mkdirSync(dir, { recursive: true });
+    const destino = path.join(dir, `Inventario Banda Setup ${upd.disponible}.exe`);
+    if (fs.existsSync(destino)) { upd.listo = true; upd.archivo = destino; }
+    else {
+      await descargar(upd.setupUrl, destino, (p) => { upd.progreso = p; updEmitir(); });
+      upd.listo = true; upd.archivo = destino;
+    }
+    log("Updater: lista versión", upd.disponible);
+  } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
+  upd.descargando = false; updEmitir();
   return { ok: true };
 }
 async function updInstalar({ avisar } = {}) {
@@ -306,11 +318,12 @@ function registrarIPC(dataDir) {
   ipcMain.handle("cli-abrir", async () => { await mostrarConfiguracion(); return { ok: true }; });
   ipcMain.handle("ui-error", async (e, msg) => { log("UI-ERROR:", String(msg || "").slice(0, 500)); return { ok: true }; });
   ipcMain.handle("upd-estado", () => {
-    const { comprobando, disponible, progreso, listo, error } = upd;
-    return { comprobando, disponible, progreso, listo, error, actual: upd.versionActual };
+    const { comprobando, disponible, descargando, progreso, listo, error } = upd;
+    return { comprobando, disponible, descargando, progreso, listo, error, actual: upd.versionActual };
   });
   ipcMain.handle("upd-version", () => ({ version: upd.versionActual }));
   ipcMain.handle("upd-comprobar", async () => updComprobar());
+  ipcMain.handle("upd-descargar", async () => updDescargar());
   ipcMain.handle("upd-instalar", async () => updInstalar({ avisar: true }));
 }
 
