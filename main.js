@@ -222,7 +222,7 @@ async function updComprobar() {
   upd.comprobando = true; upd.error = null; updEmitir();
   try {
     const { comprobar, descargar } = require("./updater.js");
-    const res = await comprobar(urlUpdateCfg(repo), upd.versionActual);
+    const res = await comprobar(urlUpdateCfg(repo), upd.versionActual, SIN_BACKEND ? "cliente" : "servidor");
     if (!res.hay || !res.setupUrl) {
       if (res.hay && !res.setupUrl) { upd.error = "Hay versión nueva pero sin instalador publicado"; log("Updater:", upd.error); }
       else log("Updater: sin novedades");

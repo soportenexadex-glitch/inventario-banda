@@ -15,7 +15,7 @@ function compararVersiones(a, b) {
   return 0;
 }
 
-async function comprobar(apiUrl, actual) {
+async function comprobar(apiUrl, actual, sabor) {
   const r = await fetch(apiUrl, {
     headers: { "User-Agent": "InventarioBanda", "Accept": "application/vnd.github+json" },
     signal: AbortSignal.timeout(15000),
@@ -24,13 +24,18 @@ async function comprobar(apiUrl, actual) {
   const d = await r.json().catch(() => ({}));
   const version = String(d.tag_name || d.name || "").trim().replace(/^v/i, "");
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("respuesta sin versión válida");
-  const asset = (d.assets || []).find(a => /setup.*\.exe$/i.test(a.name || "")) || {};
+  const assets = (d.assets || []).filter(a => /setup.*\.exe$/i.test(a.name || ""));
+  // Cada sabor descarga SU instalador (hay uno de servidor y otro de cliente)
+  const asset = sabor === "cliente"
+    ? assets.find(a => !/servidor/i.test(a.name))
+    : assets.find(a => /servidor/i.test(a.name));
+  const elegido = asset || (!sabor ? assets[0] : null) || {};
   return {
     hay: compararVersiones(version, actual) > 0,
     version,
     notas: String(d.body || "").slice(0, 2000),
-    setupUrl: asset.browser_download_url || null,
-    tamano: asset.size || 0,
+    setupUrl: elegido.browser_download_url || null,
+    tamano: elegido.size || 0,
   };
 }
 

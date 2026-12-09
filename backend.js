@@ -123,6 +123,7 @@ function generarJustificantePDF({brand, mov, nombre, email, fechaStr, items, fir
 }
 
 const PORT = Number(process.argv[2]) || Number(process.env.PORT) || 3000;
+const PKG_VERSION = (() => { try { return require("./package.json").version || ""; } catch { return ""; } })();
 
 /* En la app de escritorio los datos viven en la carpeta del usuario (escribible),
    no junto al ejecutable. Si ANABEL_DATA no está definida, comportamiento normal. */
@@ -663,7 +664,7 @@ const pub = u => ({id:u.id, username:u.username, nombre:u.nombre||"", email:u.em
   permisos_dinamicos: u.permisos_dinamicos || []});
 
 /* Login */
-app.get("/api/health", (req,res) => res.json({ok:true, app:"inventario-banda", port:PORT}));
+app.get("/api/health", (req,res) => res.json({ok:true, app:"inventario-banda", port:PORT, version:PKG_VERSION}));
 app.post("/api/login", (req,res) => {
   const {username, password} = req.body || {};
   const u = db.prepare("SELECT * FROM users WHERE lower(username)=lower(?)").get((username||"").trim());
@@ -1392,6 +1393,17 @@ app.post("/api/auth/reset-password", (req,res) => {
   db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(bcrypt.hashSync(password,10), u.id);
   db.prepare("UPDATE password_resets SET usado=1 WHERE id=?").run(pr.id);
   registrar("auth.restablecer", u.username, "Contraseña restablecida");
+  res.json({ok:true, mensaje:"Contraseña actualizada"});
+});
+/* Cambiar la propia contraseña (cualquier usuario autenticado) */
+app.post("/api/auth/cambiar-password", auth, (req,res) => {
+  const {actual, nueva} = req.body || {};
+  const u = db.prepare("SELECT * FROM users WHERE id=?").get(req.user.id);
+  if (!u) return res.status(401).json({error:"No autenticado"});
+  if (!actual || !bcrypt.compareSync(String(actual), u.password_hash)) return res.status(400).json({error:"La contraseña actual no es correcta"});
+  if (!nueva || String(nueva).length < 6) return res.status(400).json({error:"La nueva contraseña debe tener al menos 6 caracteres"});
+  db.prepare("UPDATE users SET password_hash=? WHERE id=?").run(bcrypt.hashSync(String(nueva), 10), u.id);
+  registrar("usuario.password", u.username, "Contraseña cambiada por el propio usuario");
   res.json({ok:true, mensaje:"Contraseña actualizada"});
 });
 

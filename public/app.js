@@ -131,6 +131,24 @@ $("#btn-logout").onclick = () => {
   // ...y después se avisa al servidor en segundo plano
   if (t) api("/api/logout", {method:"POST"}).catch(()=>{});
 };
+/* ----- Cambiar mi propia contraseña ----- */
+$("#btn-mipass").onclick = () => {
+  openModal("🔑 Cambiar mi contraseña", `
+    <label>Contraseña actual<input id="mp-actual" type="password" autocomplete="current-password"></label>
+    <label>Nueva contraseña (mínimo 6 caracteres)<input id="mp-nueva" type="password" autocomplete="new-password"></label>
+    <label>Repetir nueva contraseña<input id="mp-nueva2" type="password" autocomplete="new-password"></label>
+    <p id="mp-error" class="error"></p>`, async () => {
+      const a = $("#mp-actual").value, n1 = $("#mp-nueva").value, n2 = $("#mp-nueva2").value;
+      $("#mp-error").textContent = "";
+      if (!a || !n1 || !n2) { $("#mp-error").textContent = "Rellena los tres campos."; return false; }
+      if (n1 !== n2) { $("#mp-error").textContent = "Las nuevas no coinciden."; return false; }
+      if (n1.length < 6) { $("#mp-error").textContent = "Mínimo 6 caracteres."; return false; }
+      try {
+        await api("/api/auth/cambiar-password", {method:"POST", body:{actual:a, nueva:n1}});
+        alert("Contraseña cambiada. ✅");
+      } catch(e){ $("#mp-error").textContent = e.message; return false; }
+    });
+};
 /* ----- Auto-actualización: aviso abajo a la derecha (solo app instalada) ----- */
 (function(){
   if (!window.actualizacion) return;

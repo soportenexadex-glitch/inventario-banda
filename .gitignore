@@ -5,3 +5,4 @@ build/*.exe
 .DS_Store
 Thumbs.db
 build/installer-generado-*.nsi
+dist-client/
