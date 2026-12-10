@@ -133,34 +133,97 @@ $("#btn-logout").onclick = () => {
   // ...y después se avisa al servidor en segundo plano
   if (t) api("/api/logout", {method:"POST"}).catch(()=>{});
 };
-/* ----- Auto-actualización: aviso fijo abajo a la IZQUIERDA (solo app instalada) ----- */
+/* ----- Aviso de actualización abajo a la IZQUIERDA (en todas las ventanas) -----
+   El proceso principal avisa de lo que ya ha detectado, y además esta ventana
+   comprueba GitHub por su cuenta: así el aviso sale aunque la comprobación del
+   proceso principal no llegue (red/antivirus) o la ventana se abra después. */
 (function(){
-  if (!window.actualizacion) return;
-  let toast = null;
-  const mostrar = (html) => {
-    if (!toast) {
-      toast = document.createElement("div");
-      toast.id = "upd-toast";
-      toast.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
-      document.body.appendChild(toast);
-    }
+  const A = window.actualizacion || null;
+  const API_ULTIMA = "https://api.github.com/repos/soportenexadex-glitch/inventario-banda/releases/latest";
+  let toast = null, publicada = null, verApp = null, est = null;
+
+  function crear() {
+    toast = document.createElement("div");
+    toast.id = "upd-toast";
+    toast.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
+    document.body.appendChild(toast);
+  }
+  function mostrar(html) {
+    if (!document.body) return;
+    if (!toast || !toast.isConnected) crear();
     toast.innerHTML = html; toast.style.display = "";
     const b = toast.querySelector("[data-upd-actualizar]");
-    if (b) b.onclick = () => { b.disabled = true; b.textContent = "Actualizando..."; window.actualizacion.actualizar(); };
+    if (b) b.onclick = () => actualizarAhora(b);
     const bi = toast.querySelector("[data-upd-instalar]");
-    if (bi) bi.onclick = () => { bi.disabled = true; bi.textContent = "Instalando..."; window.actualizacion.instalar(); };
-  };
-  window.actualizacion.onCambio(pintarAvisoUpd);
-  // Al abrir CADA ventana se pide el estado actual: si ya había update
-  // detectada antes de abrir, el aviso sale igual (no solo ante cambios).
-  window.actualizacion.estado().then(pintarAvisoUpd).catch(() => {});
-  function pintarAvisoUpd(s) {
-    if (!s) return;
-    if (s.listo) mostrar(`🎺 Actualización ${esc(s.disponible || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
-    else if (s.disponible && s.descargando) mostrar(`⬇️ Descargando actualización ${esc(s.disponible)}... ${s.progreso || 0}%`);
-    else if (s.disponible) mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
-    else if (!s.disponible) { if (toast) toast.style.display = "none"; }
+    if (bi) bi.onclick = () => { bi.disabled = true; bi.textContent = "Instalando..."; A && A.instalar(); };
   }
+  function ocultar() { if (toast) toast.style.display = "none"; }
+
+  async function actualizarAhora(btn) {
+    btn.disabled = true; btn.textContent = "Actualizando...";
+    if (!A) { btn.textContent = "Actualizar ahora"; btn.disabled = false; return abrirModalUpd(); }
+    try {
+      await A.comprobar().catch(() => null);
+      const r = await A.actualizar().catch(e => ({ ok: false, error: (e && e.message) || "error" }));
+      if (r && r.ok) return; // a partir de aquí manda el estado de descarga del proceso principal
+      mostrar(`⚠️ No se pudo actualizar solo${r && r.error ? ": " + esc(r.error) : "."}<br>
+        <a href="https://github.com/soportenexadex-glitch/inventario-banda/releases/latest" target="_blank" style="color:#9fd1ff">Descargar desde GitHub</a>`);
+    } catch (e) {
+      mostrar(`⚠️ No se pudo actualizar: ${esc(e && e.message)}`);
+    }
+  }
+
+  function pinta() {
+    if (est && est.listo) return mostrar(`🎺 Actualización ${esc(est.disponible || publicada || "")} lista.<br><button data-upd-instalar class="primary small" style="margin-top:8px">Reiniciar y actualizar</button>`);
+    if (est && est.disponible && est.descargando) return mostrar(`⬇️ Descargando actualización ${esc(est.disponible)}... ${est.progreso || 0}%`);
+    if ((est && est.disponible) || publicada) return mostrar(`🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br><button data-upd-actualizar class="primary small" style="margin-top:8px">Actualizar ahora</button>`);
+    ocultar();
+  }
+
+  async function versionEstaApp() {
+    if (verApp) return verApp;
+    if (A) { try { const v = await A.version(); if (v && v.version) { verApp = String(v.version); return verApp; } } catch {} }
+    try {
+      const r = await fetch(location.origin + "/api/health");
+      const d = await r.json();
+      if (d && d.app === "inventario-banda" && d.version) verApp = String(d.version);
+    } catch {}
+    return verApp;
+  }
+  function masNueva(a, b) {
+    const pa = String(a || "").split(".").map(x => parseInt(x, 10) || 0);
+    const pb = String(b || "").split(".").map(x => parseInt(x, 10) || 0);
+    for (let i = 0; i < Math.max(pa.length, pb.length); i++) {
+      const d = (pa[i] || 0) - (pb[i] || 0);
+      if (d) return d > 0;
+    }
+    return false;
+  }
+  async function comprobarAqui() {
+    try {
+      const ctl = new AbortController();
+      const t = setTimeout(() => { try { ctl.abort(); } catch {} }, 10000);
+      let d = null;
+      try {
+        const r = await fetch(API_ULTIMA, { headers: { Accept: "application/vnd.github+json" }, signal: ctl.signal, cache: "no-store" });
+        d = await r.json().catch(() => null);
+      } finally { clearTimeout(t); }
+      const v = String((d && (d.tag_name || d.name)) || "").trim().replace(/^v/i, "");
+      if (!/^\d+\.\d+\.\d+$/.test(v)) return;
+      const act = await versionEstaApp();
+      if (!act) return;
+      publicada = masNueva(v, act) ? v : null;
+      pinta();
+    } catch {}
+  }
+
+  if (A) {
+    A.onCambio((s) => { if (!s) return; est = s; pinta(); });
+    A.estado().then((s) => { if (!s) return; est = s; pinta(); }).catch(() => {});
+  }
+  comprobarAqui();
+  try { setInterval(comprobarAqui, 6 * 3600 * 1000); } catch {}
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) comprobarAqui(); });
 })();
 /* ----- Menú de actualizaciones (para todos): se abre al pulsar la insignia inferior ----- */
 window.addEventListener("upd:abrir", () => abrirModalUpd());

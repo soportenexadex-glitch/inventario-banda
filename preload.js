@@ -12,14 +12,16 @@ contextBridge.exposeInMainWorld("ajustesServidor", {
 });
 
 // Actualizaciones: estado, comprobación manual e instalación (solo app instalada)
-window.actualizacion = {
+// OJO: con contextIsolation hay que usar contextBridge; asignar window.actualizacion
+// directamente deja el puente invisible para la página (por eso no salía el aviso).
+contextBridge.exposeInMainWorld("actualizacion", {
   estado: () => ipcRenderer.invoke("upd-estado"),
   version: () => ipcRenderer.invoke("upd-version"),
   comprobar: () => ipcRenderer.invoke("upd-comprobar"),
   actualizar: () => ipcRenderer.invoke("upd-actualizar"),
   instalar: () => ipcRenderer.invoke("upd-instalar"),
   onCambio: (cb) => { try { ipcRenderer.on("upd:estado", (e, s) => { try { cb(s); } catch {} }); } catch {} },
-};
+});
 
 // Puente de diagnóstico: errores de la ventana quedan en app.log
 window.addEventListener("error", (e) => {

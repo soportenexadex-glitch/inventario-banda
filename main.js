@@ -252,7 +252,7 @@ async function updActualizar() {
     const r = await updDescargar();
     if (!r.ok) return r;
   }
-  return updInstalar({ avisar: true });
+  return updInstalar({ avisar: false });
 }
 async function updDescargar() {
   if (upd.listo || upd.descargando || !upd.disponible || !upd.setupUrl) return { ok: false };
@@ -282,9 +282,12 @@ async function updInstalar({ avisar } = {}) {
   try { if (intervaloReintento) clearInterval(intervaloReintento); } catch {}
   try { if (tray) tray.destroy(); } catch {}
   try { if (backendMod && typeof backendMod.cerrar === "function") await backendMod.cerrar(); } catch (e) { log("AVISO cierre backend:", e && e.message); }
+  const exeActual = app.getPath("exe");
   try {
-    // El instalador corre 3 s después: tiempo de sobra para que este proceso termine
-    require("child_process").spawn("cmd", ["/c", `timeout /t 3 /nobreak >nul & "${upd.archivo}" /S`], { detached: true, stdio: "ignore" }).unref();
+    // El instalador corre 3 s después: tiempo de sobra para que este proceso termine.
+    // Al acabar, se vuelve a abrir la app sola (sin asistente y sin tocar nada).
+    const orden = `timeout /t 3 /nobreak >nul & "${upd.archivo}" /S & timeout /t 6 /nobreak >nul & start "" "${exeActual}"`;
+    require("child_process").spawn("cmd", ["/c", orden], { detached: true, stdio: "ignore", windowsHide: true }).unref();
   } catch (e) { log("Updater instalar error:", e && e.message); return { ok: false, error: "No se pudo lanzar" }; }
   setTimeout(() => { try { app.exit(0); } catch {} }, 800);
   return { ok: true };

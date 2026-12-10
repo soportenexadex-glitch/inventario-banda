@@ -33,6 +33,43 @@
   <p id="msg"></p>
   <p class="muted">Este ajuste es de este equipo. Si no sabes la dirección, pídela al administrador de la banda.</p>
 </div>
+<div id="upd-toast" style="display:none;position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px"></div>
+<script>
+/* Aviso de actualización también en esta ventana (comprobación directa). */
+(function(){
+  var A = window.actualizacion, caja = document.getElementById("upd-toast"), ver = null;
+  if (!A || !caja) return;
+  function mayor(a, b) {
+    var pa = String(a || "").split(".").map(function(x){ return parseInt(x,10)||0; });
+    var pb = String(b || "").split(".").map(function(x){ return parseInt(x,10)||0; });
+    for (var i = 0; i < Math.max(pa.length, pb.length); i++) { var d = (pa[i]||0)-(pb[i]||0); if (d) return d > 0; }
+    return false;
+  }
+  function pintar() {
+    if (!ver) { caja.style.display = "none"; return; }
+    caja.innerHTML = "🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br>" +
+      '<button id="upd-go" class="primary" style="margin-top:8px;background:#1a73e8;color:#fff;border-color:#1a73e8;font-weight:bold">Actualizar ahora</button>';
+    caja.style.display = "";
+    document.getElementById("upd-go").onclick = function () {
+      var b = this; b.disabled = true; b.textContent = "Actualizando...";
+      A.comprobar().then(function(){ return A.actualizar(); }).then(function(r){
+        if (r && r.ok) return;
+        b.disabled = false; b.textContent = "Actualizar ahora";
+        caja.innerHTML = "⚠️ No se pudo actualizar solo. Descárgala desde GitHub → releases.";
+      }).catch(function(){
+        b.disabled = false; b.textContent = "Actualizar ahora";
+      });
+    };
+  }
+  A.version().then(function(v){
+    ver = (v && v.version) ? String(v.version) : null;
+    return fetch("https://api.github.com/repos/soportenexadex-glitch/inventario-banda/releases/latest", { headers: { Accept: "application/vnd.github+json" }, cache: "no-store" });
+  }).then(function(r){ return r.json(); }).then(function(d){
+    var v = String((d && (d.tag_name || d.name)) || "").trim().replace(/^v/i, "");
+    if (/^\d+\.\d+\.\d+$/.test(v) && ver && mayor(v, ver)) { ver = v; pintar(); }
+  }).catch(function(){});
+})();
+</script>
 <script>
 (function(){
   var msg = function(t, cls){ var m = document.getElementById("msg"); m.textContent = t; m.className = cls || ""; };
