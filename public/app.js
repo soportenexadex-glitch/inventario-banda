@@ -416,6 +416,13 @@ async function reloadAll(silencioso = false){
     const vivo = await fetch("/api/health", { cache: "no-store" }).then(r => r.ok).catch(() => false);
     if (!vivo) throw new Error("Sin conexión con el servidor");
   }
+  // Se lee el contador de cambios ANTES de los datos: si alguien cambia algo
+  // mientras se cargan, el siguiente tic (2 s) lo volverá a detectar.
+  let revLeida = null;
+  try {
+    const s = await fetch("/api/sync", { cache: "no-store" }).then(r => r.json());
+    if (typeof s.rev === "number") revLeida = s.rev;
+  } catch {}
   try { CONFIG = await api("/api/config"); } catch { CONFIG = {}; }
   try { CAMPOS = await api("/api/campos"); } catch { CAMPOS = []; }
   applyConfig();
@@ -428,6 +435,7 @@ async function reloadAll(silencioso = false){
   const cambio = firma !== ultimaFirma;
   MIEMBROS = mi; STOCK = stockObj(st); EVENTOS = ev; USERS = us; PROPS = pr; ENTREGAS = en; MATERIAL = mt; ROLES = roles;
   ultimaFirma = firma;
+  if (revLeida !== null) ultimaRev = revLeida;
   // En refresco de fondo solo se repinta si algo cambió: así no se pierde
   // el scroll ni parpadea la pantalla cada pocos segundos.
   if (!silencioso || cambio) renderAll();
@@ -436,6 +444,8 @@ async function reloadAll(silencioso = false){
 
 /* ---------- Refresco: automático, al cambiar de pestaña y botón manual ---------- */
 let ultimaFirma = null;
+let ultimaRev = null;
+let ultimoFull = 0;
 let refrescando = false;
 
 function estaEditando(){
@@ -458,8 +468,22 @@ async function refrescarDatos({ forzar = false } = {}){
   finally { refrescando = false; }
 }
 
-// Refresco de fondo: cualquier cambio hecho en otro equipo aparece solo.
-setInterval(() => { if (ME && !document.hidden) refrescarDatos(); }, 5000);
+// Sincronización: se pregunta al servidor cada 2 s si ha cambiado algo
+// (una petición minúscula); solo entonces se recargan los datos.
+setInterval(async () => {
+  if (!ME || document.hidden || refrescando) return;
+  try {
+    const r = await fetch("/api/sync", { cache: "no-store" });
+    if (!r.ok) throw new Error("sin sync");
+    const d = await r.json();
+    if (typeof d.rev !== "number") throw new Error("sin rev");
+    if (ultimaRev === null) { ultimaRev = d.rev; return; }
+    if (d.rev !== ultimaRev) await refrescarDatos();
+  } catch {
+    // Servidor antiguo sin /api/sync: refresco completo como máximo cada 5 s
+    if (Date.now() - ultimoFull >= 5000) { ultimoFull = Date.now(); await refrescarDatos(); }
+  }
+}, 2000);
 // Al volver a la ventana (alt-tab, minimizar/restaurar) se refresca al momento.
 window.addEventListener("focus", () => { if (ME) refrescarDatos(); });
 document.addEventListener("visibilitychange", () => { if (!document.hidden && ME) refrescarDatos(); });

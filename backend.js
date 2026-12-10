@@ -620,6 +620,17 @@ seed();
 const app = express();
 app.use(express.json({limit:"25mb"}));
 
+/* Sincronización: cada cambio con éxito sube un contador que los clientes
+   consultan cada 2 s (petición minúscula). Solo entonces recargan datos. */
+let revisionSync = 0;
+app.use((req, res, next) => {
+  if (req.path.startsWith("/api/") && ["POST","PUT","DELETE","PATCH"].includes(req.method)) {
+    res.on("finish", () => { if (res.statusCode < 400) revisionSync++; });
+  }
+  next();
+});
+app.get("/api/sync", (req, res) => res.json({ rev: revisionSync }));
+
 /* Auth */
 function getSession(req){
   const h = req.headers.authorization || "";
