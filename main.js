@@ -284,10 +284,19 @@ async function updInstalar({ avisar } = {}) {
   try { if (backendMod && typeof backendMod.cerrar === "function") await backendMod.cerrar(); } catch (e) { log("AVISO cierre backend:", e && e.message); }
   const exeActual = app.getPath("exe");
   try {
-    // El instalador corre 3 s después: tiempo de sobra para que este proceso termine.
+    // El instalador corre 4 s después: tiempo de sobra para que este proceso termine.
     // Al acabar, se vuelve a abrir la app sola (sin asistente y sin tocar nada).
-    const orden = `timeout /t 3 /nobreak >nul & "${upd.archivo}" /S & timeout /t 6 /nobreak >nul & start "" "${exeActual}"`;
-    require("child_process").spawn("cmd", ["/c", orden], { detached: true, stdio: "ignore", windowsHide: true }).unref();
+    // Se usa un .bat: pasar una orden con comillas a cmd desde Node las rompe.
+    const bat = path.join(os.tmpdir(), "inventario-banda-instalar.bat");
+    fs.writeFileSync(bat, [
+      "@echo off",
+      "ping -n 5 127.0.0.1 >nul",
+      `"${upd.archivo}" /S`,
+      "ping -n 10 127.0.0.1 >nul",
+      `start "" "${exeActual}"`,
+      "",
+    ].join("\r\n"), "latin1");
+    require("child_process").spawn("cmd", ["/c", bat], { detached: true, stdio: "ignore", windowsHide: true }).unref();
   } catch (e) { log("Updater instalar error:", e && e.message); return { ok: false, error: "No se pudo lanzar" }; }
   setTimeout(() => { try { app.exit(0); } catch {} }, 800);
   return { ok: true };
