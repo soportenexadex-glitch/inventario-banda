@@ -124,6 +124,7 @@ $("#btn-login").onclick = async () => {
   } catch(e){ $("#login-error").textContent = e.message; }
 };
 $("#login-pass")?.addEventListener("keydown", e => { if (e.key==="Enter") $("#btn-login").click(); });
+$("#btn-refrescar-login")?.addEventListener("click", () => location.reload());
 $("#btn-logout").onclick = () => {
   // Primero se suelta la sesión en pantalla (nunca espera al servidor)...
   const t = token();
@@ -409,23 +410,77 @@ function stockObj(rows){
   for (const r of rows) (o[r.categoria] = o[r.categoria] || {})[r.talla] = r.cantidad;
   return o;
 }
-async function reloadAll(){
+async function reloadAll(silencioso = false){
+  // Refresco de fondo: si el servidor no responde, no se toca nada (no vaciar la pantalla)
+  if (silencioso) {
+    const vivo = await fetch("/api/health", { cache: "no-store" }).then(r => r.ok).catch(() => false);
+    if (!vivo) throw new Error("Sin conexión con el servidor");
+  }
   try { CONFIG = await api("/api/config"); } catch { CONFIG = {}; }
   try { CAMPOS = await api("/api/campos"); } catch { CAMPOS = []; }
   applyConfig();
   const [mi, st, ev, us, pr, en, mt] = await Promise.all([
     api("/api/miembros").catch(()=>[]), api("/api/stock").catch(()=>[]), api("/api/eventos").catch(()=>[]), api("/api/users").catch(()=>[]), api("/api/propuestas").catch(()=>[]), api("/api/entregas").catch(()=>[]), api("/api/material").catch(()=>[]),
   ]);
-  MIEMBROS = mi; STOCK = stockObj(st); EVENTOS = ev; USERS = us; PROPS = pr; ENTREGAS = en; MATERIAL = mt;
-  try { ROLES = (ME && ME.rol === "admin") ? await api("/api/roles") : []; } catch { ROLES = []; }
-  renderAll();
+  let roles = [];
+  try { roles = (ME && ME.rol === "admin") ? await api("/api/roles") : []; } catch { roles = []; }
+  const firma = JSON.stringify([mi, st, ev, us, pr, en, mt, roles, CONFIG, CAMPOS]);
+  const cambio = firma !== ultimaFirma;
+  MIEMBROS = mi; STOCK = stockObj(st); EVENTOS = ev; USERS = us; PROPS = pr; ENTREGAS = en; MATERIAL = mt; ROLES = roles;
+  ultimaFirma = firma;
+  // En refresco de fondo solo se repinta si algo cambió: así no se pierde
+  // el scroll ni parpadea la pantalla cada pocos segundos.
+  if (!silencioso || cambio) renderAll();
+  return cambio;
 }
+
+/* ---------- Refresco: automático, al cambiar de pestaña y botón manual ---------- */
+let ultimaFirma = null;
+let refrescando = false;
+
+function estaEditando(){
+  try {
+    if (document.querySelector("#modal:not(.hidden)")) return true;
+    const a = document.activeElement;
+    if (!a) return false;
+    const t = a.tagName;
+    if ((t === "INPUT" || t === "TEXTAREA" || t === "SELECT") && !a.disabled) return true;
+    return !!a.isContentEditable;
+  } catch { return false; }
+}
+
+async function refrescarDatos({ forzar = false } = {}){
+  if (!ME || refrescando) return false;
+  if (!forzar && (document.hidden || estaEditando())) return false;
+  refrescando = true;
+  try { return await reloadAll(true); }
+  catch { return false; }
+  finally { refrescando = false; }
+}
+
+// Refresco de fondo: cualquier cambio hecho en otro equipo aparece solo.
+setInterval(() => { if (ME && !document.hidden) refrescarDatos(); }, 5000);
+// Al volver a la ventana (alt-tab, minimizar/restaurar) se refresca al momento.
+window.addEventListener("focus", () => { if (ME) refrescarDatos(); });
+document.addEventListener("visibilitychange", () => { if (!document.hidden && ME) refrescarDatos(); });
+
+$("#btn-refrescar").onclick = async () => {
+  const b = $("#btn-refrescar");
+  const texto = b.textContent;
+  b.disabled = true; b.textContent = "🔄 Actualizando…";
+  let cambio = false;
+  try { cambio = await reloadAll(true); } catch (e) { /* sin conexión: se deja igual */ }
+  b.disabled = false;
+  b.textContent = cambio ? "✅ Actualizado" : "✅ Al día";
+  setTimeout(() => { b.textContent = texto; }, 1400);
+};
 
 /* ---------- Tabs (principales + sub-pestañas del panel admin) ---------- */
 $$(".tabs button").forEach(b => b.onclick = () => {
   $$(".tabs button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
   $$(".tab-panel").forEach(p=>p.classList.add("hidden"));
   $("#tab-"+b.dataset.tab).classList.remove("hidden");
+  refrescarDatos(); // al cambiar de ventana, datos frescos
 });
 $$(".subtabs button").forEach(b => b.onclick = () => {
   $$(".subtabs button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
@@ -441,6 +496,7 @@ $$(".subtabs button").forEach(b => b.onclick = () => {
   if (b.dataset.sub === "material") renderMaterialAdmin();
   if (b.dataset.sub === "auditoria") renderAuditoria();
 if (b.dataset.sub === "usuarios") renderUsuarios();
+  refrescarDatos(); // al cambiar de ventana, datos frescos
 });
 
 /* ---------- Modal ---------- */
@@ -459,7 +515,7 @@ function openInfo(title, html){
   $("#modal-cancel").textContent = "Cerrar";
   $("#modal").classList.remove("hidden"); modalOk = null;
 }
-$("#modal-cancel").onclick = () => $("#modal").classList.add("hidden");
+$("#modal-cancel").onclick = () => { $("#modal").classList.add("hidden"); setTimeout(() => refrescarDatos(), 200); };
 $("#modal-ok").onclick = async () => {
   try {
     if (modalOk && await modalOk() !== false) $("#modal").classList.add("hidden");
