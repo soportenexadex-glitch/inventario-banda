@@ -1,0 +1,396 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title id="page-title">Inventario Banda de Música</title>
+<link rel="stylesheet" href="styles-v1.css?v=1">
+</head>
+<body>
+
+
+<!-- LOGIN -->
+<div id="login-screen" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="logo"><img src="logo.png" id="login-logo" alt="🎺" onerror="this.outerHTML='🎺'"></div>
+    <h1 id="login-brand">Inventario Banda de Música</h1>
+    <p class="muted">Inicia sesión para continuar</p>
+    <label>Usuario<input id="login-user" autocomplete="username" placeholder="admin"></label>
+    <label>Contraseña<input id="login-pass" type="password" autocomplete="current-password" placeholder="••••••"></label>
+    <button id="btn-login" class="primary">Entrar</button>
+    <p id="login-error" class="error"></p>
+    <div class="login-links">
+      <button id="btn-forgot" class="ghost">¿Olvidaste la contraseña?</button>
+      <button id="btn-register" class="ghost">Registrarse</button>
+      <button id="btn-refrescar-login" class="ghost" title="Volver a cargar la pantalla">🔄 Recargar</button>
+    </div>
+  </div>
+</div>
+
+<!-- RECUPERAR CONTRASEÑA -->
+<div id="forgot-screen" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="logo">🔑</div>
+    <h1>Recuperar contraseña</h1>
+    <p class="muted">Introduce tu email y te enviaremos un enlace para restablecerla</p>
+    <label>Email<input id="forgot-email" type="email" autocomplete="email" placeholder="tu@email.com"></label>
+    <button id="btn-forgot-send" class="primary">Enviar enlace</button>
+    <p id="forgot-error" class="error"></p>
+    <p id="forgot-ok" class="ok"></p>
+    <button id="btn-forgot-back" class="ghost">Volver al login</button>
+  </div>
+</div>
+
+<!-- RESTABLECER CONTRASEÑA -->
+<div id="reset-screen" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="logo">🔐</div>
+    <h1>Nueva contraseña</h1>
+    <div id="reset-form">
+      <p class="muted">Escribe tu nueva contraseña.</p>
+      <label>Nueva contraseña<input id="reset-pass" type="password" autocomplete="new-password" placeholder="••••••"></label>
+      <label>Repetir contraseña<input id="reset-pass2" type="password" autocomplete="new-password" placeholder="••••••"></label>
+      <button id="btn-reset-save" class="primary">Guardar</button>
+      <p id="reset-error" class="error"></p>
+      <button id="btn-reset-back" class="ghost">Volver al login</button>
+    </div>
+    <div id="reset-done" class="hidden">
+      <p class="ok">✅ Contraseña cambiada correctamente.</p>
+      <button id="btn-reset-goto" class="primary">Ir a entrar</button>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTRO -->
+<div id="register-screen" class="login-wrap hidden">
+  <div class="login-card">
+    <div class="logo">📝</div>
+    <h1>Solicitar registro</h1>
+    <p class="muted">Rellena el formulario. El administrador revisará tu solicitud y te notificará por email.</p>
+    <label>Usuario (para entrar)<input id="reg-user" autocomplete="username" placeholder="Ej: juan.perez"></label>
+    <label>Nombre y apellidos<input id="reg-name" placeholder="Ej: Juan Pérez"></label>
+    <label>Email<input id="reg-email" type="email" autocomplete="email" placeholder="tu@email.com"></label>
+    <label>Contraseña<input id="reg-pass" type="password" autocomplete="new-password" placeholder="••••••"></label>
+    <label>Repetir contraseña<input id="reg-pass2" type="password" autocomplete="new-password" placeholder="••••••"></label>
+    <button id="btn-reg-send" class="primary">Enviar solicitud</button>
+    <p id="reg-error" class="error"></p>
+    <p id="reg-ok" class="ok"></p>
+    <button id="btn-reg-back" class="ghost">Volver al login</button>
+  </div>
+</div>
+
+<!-- FIRMA REMOTA (enlace por email, sin login) -->
+<div id="firmar-screen" class="login-wrap hidden">
+  <div class="login-card" style="max-width:520px">
+    <div class="logo">✍️</div>
+    <h1 id="firmar-titulo">Firmar</h1>
+    <p class="muted" id="firmar-sub"></p>
+    <div id="firmar-body" class="hidden">
+      <p id="firmar-items" style="text-align:left"></p>
+      <p class="muted">Email: <strong id="firmar-email"></strong></p>
+      <label style="text-align:left">Firma aquí (dedo o ratón)<canvas id="firma-pad-pub"></canvas></label>
+      <div class="modal-actions" style="justify-content:flex-start;margin:4px 0 8px"><button type="button" id="firma-limpiar-pub" class="ghost small">Limpiar firma</button></div>
+      <button id="firmar-enviar" class="primary">Firmar y confirmar</button>
+    </div>
+    <p id="firmar-error" class="error"></p>
+    <p id="firmar-ok" class="ok"></p>
+  </div>
+</div>
+
+<!-- APP -->
+<div id="app" class="hidden">
+  <header class="topbar">
+    <div class="brand"><img src="logo.png" id="brand-logo" alt="" onerror="this.remove()"> <span>Inventario Banda</span></div>
+    <nav class="tabs">
+      <button data-tab="inventario" class="active">👥 <span data-tabname="inventario">Inventario</span></button>
+      <button data-tab="trajes">👔 <span data-tabname="trajes">Trajes</span></button>
+      <button data-tab="justificantes">🧾 <span data-tabname="justificantes">Justificantes</span></button>
+      <button data-tab="stock">📦 <span data-tabname="stock">Stock y Totales</span></button>
+      <button data-tab="material">🎺 <span data-tabname="material">Material</span></button>
+      <button data-tab="calendario">📅 <span data-tabname="calendario">Eventos</span></button>
+      <button data-tab="misprops" id="tabbtn-misprops" class="hidden">📝 Mis propuestas <span id="badge-mis" class="badge hidden">0</span></button>
+      <button data-tab="admin" id="tabbtn-admin" class="hidden">⚙️ <span data-tabname="admin">Admin Panel</span> <span id="badge-sol" class="badge hidden">0</span></button>
+    </nav>
+    <div class="userbox">
+      <button id="btn-refrescar" class="ghost" title="Recargar los datos ahora">🔄 Refrescar</button>
+      <button id="btn-micuenta" class="ghost" title="Mi cuenta: nombre, email, usuario, foto y contraseña"><img id="current-avatar" class="hidden" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px;object-fit:cover"><span id="current-user"></span></button>
+      <button id="btn-logout" class="ghost">Cerrar sesión</button>
+    </div>
+  </header>
+
+  <main>
+  <script>
+    // Fuerza altura del calendario cuando se muestra la pestaña
+    const observer = new MutationObserver(() => {
+      const panel = document.querySelector('#tab-calendario:not(.hidden)');
+      if (panel) {
+        const layout = panel.querySelector('.cal-layout');
+        const grid = panel.querySelector('.cal-grid');
+        if (layout && grid) {
+          // Fuerza recálculo
+          layout.style.height = '';
+          grid.style.height = '';
+          requestAnimationFrame(() => {
+            layout.style.height = 'calc(100vh - 180px)';
+            grid.style.height = '100%';
+          });
+        }
+      }
+    });
+    observer.observe(document.body, { attributes: true, subtree: true, attributeFilter: ['class'] });
+    // Ejecuta al cargar
+    setTimeout(() => {
+      const panel = document.querySelector('#tab-calendario');
+      if (panel && !panel.classList.contains('hidden')) {
+        const layout = panel.querySelector('.cal-layout');
+        const grid = panel.querySelector('.cal-grid');
+        if (layout && grid) {
+          layout.style.height = 'calc(100vh - 180px)';
+          grid.style.height = '100%';
+        }
+      }
+    }, 100);
+  </script>
+</main>
+    <!-- INVENTARIO -->
+    <section id="tab-inventario" class="tab-panel">
+      <div class="toolbar">
+        <input id="search" placeholder="🔍 Buscar por nombre, talla o gala...">
+        <select id="filter-falta">
+          <option value="">Todos</option>
+          <option value="falta">Con faltas / incidencias</option>
+          <option value="completo">Completos</option>
+        </select>
+        <button id="btn-nuevo" class="primary">+ Añadir persona</button>
+        <button id="btn-export" class="ghost">⬇ Exportar CSV</button>
+        <label class="ghost file-label">⬆ Importar CSV<input type="file" id="file-import" accept=".csv" hidden></label>
+        <span id="count-miembros" class="muted"></span>
+        <button id="chip-filtro-stock" class="hidden pill aviso" title="Quitar filtro"></button>
+        <span id="nota-propuesta" class="muted hidden"></span>
+      </div>
+      <p class="muted leyenda">📜 <strong>Leyenda de galas:</strong> cornetas color azul · tambores color fuxia · timbales color naranja</p>
+      <div class="table-wrap">
+        <table id="tabla-miembros">
+          <thead><tr id="inv-head"></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- TRAJES -->
+    <section id="tab-trajes" class="tab-panel hidden">
+      <div class="toolbar">
+        <input id="search-trajes" placeholder="🔍 Buscar por nombre...">
+        <select id="filter-traje">
+          <option value="">Todos</option>
+          <option>Pendiente</option>
+          <option>Entregado</option>
+          <option>No Entregado</option>
+        </select>
+        <button id="btn-export-trajes" class="ghost">⬇ Exportar CSV</button>
+        <label class="ghost file-label" id="label-import-trajes">⬆ Importar CSV<input type="file" id="file-import-trajes" accept=".csv" hidden></label>
+        <span id="count-trajes" class="muted"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tabla-trajes">
+          <thead><tr><th>Nombre</th><th>Estado del traje</th><th>Firma</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- JUSTIFICANTES: historial de todas las entregas y devoluciones firmadas -->
+    <section id="tab-justificantes" class="tab-panel hidden">
+      <div class="toolbar">
+        <input id="search-just" placeholder="🔍 Buscar por nombre...">
+        <select id="filter-just">
+          <option value="">Entregas y devoluciones</option>
+          <option value="entrega">Solo entregas</option>
+          <option value="devolucion">Solo devoluciones</option>
+        </select>
+        <select id="filter-just-est">
+          <option value="">Todos los estados</option>
+          <option value="firmado">Firmados</option>
+          <option value="enviado">Enviados</option>
+          <option value="pendiente">Pendientes</option>
+          <option value="expirado">Expirados</option>
+        </select>
+        <span id="count-just" class="muted"></span>
+      </div>
+      <div class="table-wrap">
+        <table id="tabla-just">
+          <thead><tr><th>Fecha</th><th>Integrante</th><th>Movimiento</th><th>Estado</th><th>Prendas</th><th>Justificante</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- STOCK -->
+    <section id="tab-stock" class="tab-panel hidden">
+      <div class="cards" id="cards-resumen"></div>
+      <div class="stock-grid" id="stock-grid"></div>
+      <p class="muted">💡 Edita la columna <strong>Stock</strong> para indicar cuántas unidades físicas hay de cada talla. <em>Asignada</em> se calcula sola desde el inventario. Si Disponible es negativo, se genera una solicitud automática.</p>
+    </section>
+
+    <!-- MATERIAL E INSTRUMENTOS (funciona como Stock y Totales) -->
+    <section id="tab-material" class="tab-panel hidden">
+      <div class="cards" id="cards-resumen-mat"></div>
+      <div class="stock-grid" id="material-grid"></div>
+      <p class="muted">💡 Control del material disponible: ajusta las cantidades directamente. El catálogo (grupos y artículos) se gestiona en Admin Panel → Material.</p>
+    </section>
+
+    <!-- MIS PROPUESTAS (no admin) -->
+    <section id="tab-misprops" class="tab-panel hidden">
+      <div class="toolbar"><h2 style="margin:0">Mis propuestas de cambio de talla</h2></div>
+      <div id="lista-misprops"></div>
+    </section>
+
+    <!-- ADMIN PANEL -->
+    <section id="tab-admin" class="tab-panel hidden">
+      <div class="toolbar">
+        <h2 style="margin:0">⚙️ <span data-tabname="admin">Admin Panel</span></h2>
+      </div>
+      <nav class="subtabs">
+        <button data-sub="usuarios" class="active">👤 Usuarios</button>
+        <button data-sub="roles">🔐 Roles y Permisos</button>
+        <button data-sub="solicitudes">⚠️ Solicitudes</button>
+        <button data-sub="apariencia">🎨 Apariencia</button>
+        <button data-sub="smtp">📧 SMTP</button>
+        <button data-sub="servidor">🖥️ Servidor</button>
+        <button data-sub="registro">📝 Registro</button>
+        <button data-sub="campos">🧩 Campos inventario</button>
+        <button data-sub="copia">💾 Copia de seguridad</button>
+        <button data-sub="auditoria">🧾 Auditoría</button>
+        <button data-sub="material">🎺 Material</button>
+      </nav>
+      <div id="sub-usuarios" class="sub-panel">
+        <div class="toolbar">
+          <h3 style="margin:0">Usuarios y permisos</h3>
+          <label style="display:flex;align-items:center;gap:6px;margin:0"><input type="checkbox" id="ap-stockblock" style="width:auto"> Bloquear asignar tallas sin stock</label>
+          <button id="btn-nuevo-usuario" class="primary">+ Añadir usuario</button>
+        <button id="btn-actualizar-usuarios" class="ghost" title="Recargar la lista de usuarios">↻ Actualizar</button>
+        </div>
+        <p class="muted">Solo el usuario <strong>admin</strong> puede crear, editar o borrar datos. El resto de usuarios solo puede <strong>visualizar</strong> el inventario, el stock y los eventos, y <strong>confirmar su propia asistencia</strong> (✅ Asisto / ❌ No asisto / ❓ Pendiente).</p>
+        <div class="table-wrap"><table id="tabla-usuarios">
+          <thead><tr><th>Usuario</th><th>Nombre y apellidos</th><th>Rol</th><th>Acceso</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div id="sub-roles" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">🔐 Roles y Permisos</h3>
+          <button id="btn-nuevo-rol" class="primary">+ Añadir rol</button>
+        </div>
+        <p class="muted">Define roles personalizados y asigna permisos granulares. Los roles del sistema (admin, editor, lector) no se pueden modificar ni eliminar.</p>
+        <div id="lista-roles"></div>
+      </div>
+      <div id="sub-solicitudes" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">Solicitudes de ropa faltante</h3>
+          <button id="btn-print-sol" class="ghost">🖨 Imprimir / PDF</button>
+        </div>
+        <div id="lista-solicitudes"></div>
+      </div>
+      <div id="sub-apariencia" class="sub-panel hidden">
+        <div class="toolbar"><h3 style="margin:0">Apariencia de la web</h3></div>
+        <div id="form-apariencia"></div>
+      </div>
+      <div id="sub-campos" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">Secciones del inventario</h3>
+          <button id="btn-nuevo-campo" class="primary">+ Añadir sección</button>
+        </div>
+        <p class="muted">Cada sección es una columna del inventario. <strong>Tipo desplegable</strong>: elige sus opciones (p. ej. tallas). <strong>Control de stock</strong>: por talla (una fila por opción), por unidades (una sola cifra), resumen (solo conteo) o sin control. Eliminar una sección la oculta sin borrar sus datos.</p>
+        <div class="table-wrap"><table id="tabla-campos">
+          <thead><tr><th>Orden</th><th>Sección</th><th>Tipo</th><th>Stock</th><th>Falta si</th><th>Opciones</th><th></th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div id="sub-smtp" class="sub-panel hidden">
+        <div class="toolbar"><h3 style="margin:0">📧 Configuración SMTP</h3></div>
+        <div id="form-smtp"></div>
+      </div>
+      <div id="sub-servidor" class="sub-panel hidden">
+        <div class="toolbar"><h3 style="margin:0">🖥️ Servidor y acceso en red</h3></div>
+        <div id="info-servidor"><p class="muted">Cargando...</p></div>
+      </div>
+      <div id="sub-registro" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">📝 Solicitudes de registro</h3>
+        </div>
+        <div id="lista-reg-solicitudes"></div>
+      </div>
+      <div id="sub-copia" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">💾 Copia de seguridad</h3>
+        </div>
+        <div id="form-copia"></div>
+      </div>
+      <div id="sub-auditoria" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">🧾 Auditoría</h3>
+          <button id="btn-aud-export" class="ghost">⬇ Exportar CSV</button>
+          <button id="btn-aud-vaciar" class="danger">🗑 Vaciar registro</button>
+        </div>
+        <p class="muted">Registro automático de todas las acciones realizadas en la app: quién, qué y cuándo. Solo visible para administradores.</p>
+        <div class="toolbar">
+          <input id="search-aud" placeholder="🔍 Buscar por usuario, acción o detalle...">
+          <select id="filter-aud"></select>
+        </div>
+        <div class="table-wrap"><table id="tabla-auditoria">
+          <thead><tr><th>Fecha</th><th>Usuario</th><th>Acción</th><th>Detalle</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </div>
+      <div id="sub-material" class="sub-panel hidden">
+        <div class="toolbar">
+          <h3 style="margin:0">🎺 Material e instrumentos</h3>
+          <button id="btn-nuevo-grupo" class="primary">+ Nuevo grupo</button>
+          <button id="btn-nuevo-material" class="primary">+ Añadir material</button>
+        </div>
+        <p class="muted">Organiza el material por grupos (p. ej. viento metal, percusión). Los artículos aparecen en la pestaña Material, donde se controla su cantidad.</p>
+        <div id="lista-material-admin"></div>
+      </div>
+    </section>
+
+    <!-- CALENDARIO -->
+    <section id="tab-calendario" class="tab-panel hidden">
+      <div class="toolbar cal-toolbar">
+        <h2 style="margin:0">Calendario de eventos</h2>
+        <div class="cal-nav">
+          <button id="cal-prev" class="ghost" title="Mes anterior">◀</button>
+          <button id="cal-today" class="ghost">Hoy</button>
+          <button id="cal-next" class="ghost" title="Mes siguiente">▶</button>
+          <strong id="cal-label"></strong>
+        </div>
+        <button id="btn-nuevo-evento" class="primary">+ Nuevo evento</button>
+      </div>
+      <div class="cal-layout">
+        <div class="cal-grid" id="cal-grid"></div>
+        <aside class="cal-side">
+          <h3 id="cal-day-title"></h3>
+          <div id="cal-day-detail"></div>
+          <h3>Próximos eventos</h3>
+          <div id="lista-eventos"></div>
+        </aside>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<!-- MODAL -->
+<div id="modal" class="modal hidden">
+  <div class="modal-card">
+    <h3 id="modal-title"></h3>
+    <div id="modal-body"></div>
+    <div class="modal-actions">
+      <button id="modal-cancel" class="ghost">Cancelar</button>
+      <button id="modal-ok" class="primary">Guardar</button>
+    </div>
+  </div>
+</div>
+
+<script src="app.js?v=5"></script>
+</body>
+</html>

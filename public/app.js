@@ -85,9 +85,14 @@ async function refreshAuth(){
     return;
   }
   if (ME){
-    $("#current-user").textContent = ME.nombre || ME.username;
     const rolActual = $("#current-rol");
-    if (rolActual) rolActual.textContent = ME.rol || "";
+    if (rolActual) {
+      $("#current-user").textContent = ME.nombre || ME.username;
+      rolActual.textContent = ME.rol || "";
+    } else {
+      // Diseño v1: nombre y rol en la misma línea
+      $("#current-user").textContent = `👤 ${ME.nombre || ME.username} (${ME.rol})`;
+    }
     const av = $("#current-avatar");
     if (ME.foto) { av.src = ME.foto; av.classList.remove("hidden"); } else { av.removeAttribute("src"); av.classList.add("hidden"); }
     const admin = ME.rol === "admin";
@@ -1877,6 +1882,13 @@ async function reloadUsuariosYRefresh(){
 function renderApariencia(){
   const box = $("#form-apariencia");
   box.innerHTML = `
+    <label>Diseño de la interfaz
+      <select id="ap-tema">
+        <option value="v2" ${CONFIG.ui_theme !== "v1" ? "selected" : ""}>v2 · Nueva (actual)</option>
+        <option value="v1" ${CONFIG.ui_theme === "v1" ? "selected" : ""}>v1 · Anterior (clásica)</option>
+      </select>
+    </label>
+    <p class="muted" style="margin-top:-2px">El diseño se aplica a todos los equipos al guardar. Al cambiarlo, la ventana se recargará.</p>
     <div class="grid2">
       <label>Color principal<input type="color" id="ap-primario" value="${esc(CONFIG.color_primario||"#5b21b6")}"></label>
       <label>Color dorado<input type="color" id="ap-dorado" value="${esc(CONFIG.color_dorado||"#b98a1c")}"></label>
@@ -1903,15 +1915,22 @@ function renderApariencia(){
       const rl = await fetch("/api/logo", {method:"POST", headers:{"Content-Type":"application/json", Authorization:"Bearer "+token()}, body:JSON.stringify({data})});
       if (!rl.ok){ alert((await rl.json()).error || "Error al subir el logo"); return; }
     }
+    const temaAntes = CONFIG.ui_theme === "v1" ? "v1" : "v2";
     CONFIG = await api("/api/config",{method:"PUT",body:{
       color_primario:$("#ap-primario").value, color_dorado:$("#ap-dorado").value, color_fondo:$("#ap-fondo").value,
       brand_name:$("#ap-brand").value.trim(),
       tab_inventario:$("#ap-tab-inv").value.trim(), tab_stock:$("#ap-tab-stock").value.trim(),
       tab_eventos:$("#ap-tab-ev").value.trim(), tab_admin:$("#ap-tab-adm").value.trim(),
+      ui_theme:$("#ap-tema").value,
       stock_block:$("#ap-stockblock").checked?"1":"0"}});
     applyConfig(); renderApariencia();
     document.querySelector("#brand-logo")?.remove();
     document.querySelector(".brand")?.insertAdjacentHTML("afterbegin", `<img src="logo.png?t=${Date.now()}" id="brand-logo" alt="" onerror="this.remove()"> `);
+    if ((CONFIG.ui_theme === "v1" ? "v1" : "v2") !== temaAntes) {
+      alert("Diseño cambiado. La ventana se recargará para aplicarlo.");
+      location.reload();
+      return;
+    }
     alert("Apariencia guardada. ✅");
   };
   $("#ap-del-logo").onclick = async () => {

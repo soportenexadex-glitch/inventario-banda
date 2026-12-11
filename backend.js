@@ -135,15 +135,17 @@ try { require("fs").mkdirSync(DATA_DIR, {recursive:true}); } catch {}
     const fsp = require("fs"), pt = require("path");
     if (process.env.ANABEL_DATA) {
       fsp.mkdirSync(PUBDIR, {recursive:true});
+      // Primera vez: copiar también logo y carpetas (cpSync no funciona dentro del asar empaquetado)
       if (!fsp.existsSync(pt.join(PUBDIR, "index.html"))) {
-        fsp.cpSync(pt.join(__dirname, "public"), PUBDIR, {recursive:true});
-      } else {
-        // Sincronizar siempre los ficheros de código (no los subidos por el usuario:
-        // logo.png, eventos/, banda.db). Así las actualizaciones llegan al usuario.
-        for (const f of ["index.html", "app.js", "styles.css"]) {
-          try { fsp.copyFileSync(pt.join(__dirname, "public", f), pt.join(PUBDIR, f)); }
-          catch(e){ console.error("No se pudo sincronizar", f, e.message); }
-        }
+        try { fsp.cpSync(pt.join(__dirname, "public"), PUBDIR, {recursive:true}); } catch {}
+      }
+      // Sincronizar SIEMPRE los ficheros de código, también en la app empaquetada:
+      // leer del asar y escribir en datos/public (así la actualización cambia la interfaz).
+      for (const f of ["index.html", "index-v1.html", "app.js", "styles.css", "styles-v1.css"]) {
+        try {
+          const origen = fsp.readFileSync(pt.join(__dirname, "public", f));
+          fsp.writeFileSync(pt.join(PUBDIR, f), origen);
+        } catch(e){ console.error("No se pudo sincronizar", f, e.message); }
       }
     }
   } catch(e){ console.error("No se pudo preparar public:", e.message); }
@@ -355,6 +357,7 @@ for (const cat of ["chaqueta","pantalon"]) {
 /* ---------- Configuración y campos de inventario dinámicos ---------- */
 const DEF_CONFIG = {
   color_primario: "#5b21b6", color_dorado: "#b98a1c", color_fondo: "#f4efe4",
+  ui_theme: "v2",
   brand_name: "Inventario Banda",
   tab_inventario: "Inventario", tab_stock: "Stock y Totales", tab_eventos: "Eventos", tab_admin: "Admin Panel",
   stock_block: "1",
@@ -1755,6 +1758,7 @@ app.put("/api/config", auth, soloAdmin, (req,res) => {
     let v = String(b[k]).slice(0, 60);
     if (k.startsWith("color_") && !/^#[0-9a-fA-F]{6}$/.test(v)) return res.status(400).json({error:`Color no válido: ${k}`});
     if (k === "stock_block") v = v === "1" ? "1" : "0";
+    if (k === "ui_theme") v = v === "v1" ? "v1" : "v2";
     up.run(k, v);
   }
   registrar("config.guardar", req.user.username, `Ajustes: ${permitidas.filter(k => b[k] !== undefined).join(", ")}`);
@@ -1844,12 +1848,19 @@ app.delete("/api/logo", auth, soloAdmin, (req,res) => {
 
 /* Estáticos (sin caché para que los cambios se vean al recargar) */
 app.use((req,res,next) => { res.setHeader("Cache-Control", "no-store, no-cache, must-revalidate"); next(); });
-app.use(express.static(path.join(PUBDIR)));
-app.use(express.static(path.join(__dirname, "public"))); // respaldo: archivos empaquetados
+app.use(express.static(path.join(PUBDIR), {index:false}));
+app.use(express.static(path.join(__dirname, "public"), {index:false})); // respaldo: archivos empaquetados
+/* Diseño de la interfaz elegido en Apariencia: v2 (nueva) o v1 (anterior) */
+function paginaInicio(){
+  let tema = "v2";
+  try { tema = getConfig().ui_theme === "v1" ? "v1" : "v2"; } catch {}
+  const nombre = tema === "v1" ? "index-v1.html" : "index.html";
+  const enDatos = path.join(PUBDIR, nombre);
+  return fs.existsSync(enDatos) ? enDatos : path.join(__dirname, "public", nombre);
+}
 app.get("*", (req,res) => {
   if (req.path.startsWith("/api/")) return res.status(404).json({error:"No encontrado"});
-  const idx = path.join(PUBDIR, "index.html");
-  res.sendFile(fs.existsSync(idx) ? idx : path.join(__dirname, "public", "index.html"));
+  res.sendFile(paginaInicio());
 });
 
 const _server = app.listen(PORT, "0.0.0.0", () => console.log(`🎺 Inventario Banda en http://localhost:${PORT}  (BD: banda.db)`));
