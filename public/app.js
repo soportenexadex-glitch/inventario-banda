@@ -7,7 +7,7 @@ const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
-let ME = null, MIEMBROS = [], STOCK = {}, EVENTOS = [], USERS = [], PROPS = [], ROLES = [], ENTREGAS = [], MATERIAL = [];
+let ME = null, MIEMBROS = [], STOCK = {}, EVENTOS = [], USERS = [], PROPS = [], ROLES = [], ENTREGAS = [], MATERIAL = [], NOTIFS = [];
 let CONFIG = {}, CAMPOS = [];
 const NO_FIS = ["S/N","POR MEDIR"];
 const campoPorClave = k => CAMPOS.find(c=>c.clave===k);
@@ -436,14 +436,15 @@ async function reloadAll(silencioso = false){
   try { CONFIG = await api("/api/config"); } catch { CONFIG = {}; }
   try { CAMPOS = await api("/api/campos"); } catch { CAMPOS = []; }
   applyConfig();
-  const [mi, st, ev, us, pr, en, mt] = await Promise.all([
-    api("/api/miembros").catch(()=>[]), api("/api/stock").catch(()=>[]), api("/api/eventos").catch(()=>[]), api("/api/users").catch(()=>[]), api("/api/propuestas").catch(()=>[]), api("/api/entregas").catch(()=>[]), api("/api/material").catch(()=>[]),
+  const [mi, st, ev, us, pr, en, mt, nt] = await Promise.all([
+    api("/api/miembros").catch(()=>[]), api("/api/stock").catch(()=>[]), api("/api/eventos").catch(()=>[]), api("/api/users").catch(()=>[]), api("/api/propuestas").catch(()=>[]), api("/api/entregas").catch(()=>[]), api("/api/material").catch(()=>[]), api("/api/notificaciones").catch(()=>({items:[]})),
   ]);
   let roles = [];
   try { roles = (ME && ME.rol === "admin") ? await api("/api/roles") : []; } catch { roles = []; }
-  const firma = JSON.stringify([mi, st, ev, us, pr, en, mt, roles, CONFIG, CAMPOS]);
+  const firma = JSON.stringify([mi, st, ev, us, pr, en, mt, roles, CONFIG, CAMPOS, (nt.items||[]).map(n=>[n.id,n.leido])]);
   const cambio = firma !== ultimaFirma;
   MIEMBROS = mi; STOCK = stockObj(st); EVENTOS = ev; USERS = us; PROPS = pr; ENTREGAS = en; MATERIAL = mt; ROLES = roles;
+  NOTIFS = Array.isArray(nt.items) ? nt.items : [];
   ultimaFirma = firma;
   if (revLeida !== null) ultimaRev = revLeida;
   // En refresco de fondo solo se repinta si algo cambió: así no se pierde
@@ -542,6 +543,93 @@ $$(".subtabs button").forEach(b => b.onclick = () => {
 if (b.dataset.sub === "usuarios") renderUsuarios();
   refrescarDatos(); // al cambiar de ventana, datos frescos
 });
+
+/* ---------- Notificaciones: campanita V1/V2 (y futuras interfaces) ----------
+   El HTML solo necesita: #btn-notif (botón), #badge-notif (contador),
+   #panel-notif (desplegable) y #lista-notif (contenido). Este código no depende
+   del diseño: funciona en v1, v2 y cualquiera que conserve esos 4 IDs.
+   Para futuras implementaciones: añade el tipo al mapa NOTIF_DESTINO con la
+   pestaña (y subpestaña) que debe abrir al pulsar el aviso. */
+const NOTIF_DESTINO = {
+  propuesta:  n => (ME?.rol === "admin" ? {tab:"admin", sub:"solicitudes"} : {tab:"misprops"}),
+  firma:      n => ({tab:"trajes"}),
+  justificante:n => ({tab:"justificantes"}),
+  stock:      n => ({tab:"stock"}),
+  material:   n => ({tab:"material"}),
+  miembro:    n => ({tab:"inventario"}),
+  evento:     n => ({tab:"calendario"}),
+  asistencia: n => (ME?.rol === "admin" ? {tab:"calendario"} : {tab:"calendario"}),
+  registro:   n => ({tab:"admin", sub:"registro"}),
+  info:       n => ({}),
+};
+const NOTIF_ICONO = {propuesta:"📝", firma:"✍️", justificante:"🧾", stock:"📦", material:"🎺", miembro:"👤", evento:"📅", asistencia:"📋", registro:"🆕", info:"🔔"};
+function tiempoNotif(t){
+  if (!t) return "";
+  const s = Math.max(0, (Date.now() - t) / 1000);
+  if (s < 60) return "ahora mismo";
+  if (s < 3600) { const m = Math.floor(s/60); return `hace ${m} min`; }
+  if (s < 86400) { const h = Math.floor(s/3600); return `hace ${h} h`; }
+  const d = Math.floor(s/86400);
+  if (d === 1) return "ayer";
+  if (d < 30) return `hace ${d} días`;
+  return new Date(t).toLocaleDateString("es-ES", {day:"2-digit", month:"2-digit"});
+}
+function renderNotificaciones(){
+  const badge = $("#badge-notif"), lista = $("#lista-notif");
+  if (!badge || !lista) return; // diseño sin campanita: no se rompe nada
+  const sinLeer = NOTIFS.filter(n => !n.leido).length;
+  badge.textContent = sinLeer > 99 ? "99+" : String(sinLeer);
+  badge.classList.toggle("hidden", sinLeer === 0);
+  const btn = $("#btn-notif");
+  if (btn) btn.classList.toggle("con-nuevas", sinLeer > 0);
+  lista.innerHTML = NOTIFS.length ? NOTIFS.slice(0, 60).map(n => `
+    <button class="notif-item${n.leido ? "" : " nueva"}" data-notif="${n.id}">
+      <span class="notif-icono">${esc(NOTIF_ICONO[n.tipo] || "🔔")}</span>
+      <span class="notif-texto"><strong>${esc(n.titulo || "Aviso")}</strong>
+      ${n.detalle ? `<small>${esc(n.detalle)}</small>` : ""}
+      <small class="muted">${esc(tiempoNotif(n.creado_en))}${n.destino === "admin" ? " · 👑 admin" : ""}</small></span>
+      ${n.leido ? "" : '<span class="notif-punto" title="Sin leer"></span>'}
+    </button>`).join("")
+    : `<p class="muted" style="padding:14px 6px;text-align:center">🔕 Sin avisos.<br>Te avisaremos aquí de firmas, stock, eventos y propuestas.</p>`;
+  lista.querySelectorAll("[data-notif]").forEach(el => el.onclick = () => pulsarNotif(+el.dataset.notif));
+}
+async function pulsarNotif(id){
+  const n = NOTIFS.find(x => x.id === id);
+  try {
+    await api("/api/notificaciones/" + id + "/leer", {method:"POST", body:{}});
+    if (n) n.leido = 1;
+    renderNotificaciones();
+  } catch {}
+  if (!n) return;
+  const dest = (NOTIF_DESTINO[n.tipo] || NOTIF_DESTINO.info)(n);
+  if (dest.tab) {
+    const btn = document.querySelector(`.tabs button[data-tab="${dest.tab}"]`);
+    if (btn && !btn.classList.contains("hidden")) btn.click();
+    if (dest.sub) {
+      const sub = document.querySelector(`.subtabs button[data-sub="${dest.sub}"]`);
+      if (sub) sub.click();
+    }
+  }
+  const panel = $("#panel-notif");
+  if (panel) panel.classList.add("hidden");
+}
+function alternarNotif(forzar){
+  const panel = $("#panel-notif");
+  if (!panel) return;
+  const mostrar = forzar !== undefined ? forzar : panel.classList.contains("hidden");
+  panel.classList.toggle("hidden", !mostrar);
+}
+$("#btn-notif") && ($("#btn-notif").onclick = e => { e.stopPropagation(); alternarNotif(); });
+$("#btn-notif-leer") && ($("#btn-notif-leer").onclick = async () => {
+  try { await api("/api/notificaciones/leer-todas", {method:"POST", body:{}}); } catch {}
+  NOTIFS.forEach(n => n.leido = 1);
+  renderNotificaciones();
+});
+document.addEventListener("click", e => {
+  const panel = $("#panel-notif");
+  if (panel && !panel.classList.contains("hidden") && !e.target.closest(".notif-wrap")) alternarNotif(false);
+});
+document.addEventListener("keydown", e => { if (e.key === "Escape") alternarNotif(false); });
 
 /* ---------- Modal ---------- */
 let modalOk = null;
@@ -2406,5 +2494,5 @@ function formCampo(c){
 }
 $("#btn-nuevo-campo").onclick = () => formCampo(null);
 
-function renderAll(){ renderInventario(); renderTrajes(); renderJustificantes(); renderStock(); renderMaterial(); renderSolicitudes(); renderMisProps(); renderEventos(); renderUsuarios(); }
+function renderAll(){ renderInventario(); renderTrajes(); renderJustificantes(); renderStock(); renderMaterial(); renderSolicitudes(); renderMisProps(); renderEventos(); renderUsuarios(); renderNotificaciones(); }
 refreshAuth();

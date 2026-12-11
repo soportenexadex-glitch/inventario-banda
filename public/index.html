@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Inventario Banda de Música</title>
-<link rel="stylesheet" href="styles.css?v=5">
+<link rel="stylesheet" href="styles.css?v=6">
 </head>
 <body>
 
@@ -222,6 +222,13 @@
         <p id="view-sub">Fichas, tallas y estado del vestuario</p>
       </div>
       <div class="topbar-actions">
+        <div class="notif-wrap">
+          <button id="btn-notif" class="icon-btn notif-btn" title="Notificaciones: firmas, stock, eventos y propuestas">🔔<span id="badge-notif" class="badge hidden">0</span></button>
+          <div id="panel-notif" class="notif-panel hidden">
+            <div class="notif-head"><strong>🔔 Notificaciones</strong><button id="btn-notif-leer" class="ghost small" title="Marcar todos como leídos">Marcar leídas</button></div>
+            <div id="lista-notif" class="notif-lista"></div>
+          </div>
+        </div>
         <span class="sync-pill" title="Los datos se sincronizan automáticamente cada 2 segundos"><i></i> Sincronización automática</span>
       </div>
     </header>
@@ -525,6 +532,6 @@
   </div>
 </div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>

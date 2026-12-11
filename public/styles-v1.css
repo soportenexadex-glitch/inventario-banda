@@ -180,7 +180,7 @@ input[data-conv]:disabled{cursor:default}
 .mini-ev{border:1px solid var(--line);border-left:4px solid var(--primary);background:#fff;border-radius:8px;padding:8px 10px;margin-bottom:8px;font-size:.85em;cursor:pointer}
 
 /* admin panel */
-.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px}
+.subtabs{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:16px;position:relative;z-index:1}
 .subtabs button{background:#f8fafc;border:1px solid var(--line);padding:9px 16px;border-radius:99px;cursor:pointer;font:inherit}
 .subtabs button.active{background:var(--nazareno,#241033);color:#ffe9a8;border-color:var(--gold)}
 .sub-panel h3{font-size:1.05em}
@@ -210,7 +210,7 @@ input[data-conv]:disabled{cursor:default}
 .contador{font-size:.85em;color:var(--muted)}
 
 /* modal */
-.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:50;padding:16px}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:center;justify-content:center;z-index:400;padding:16px}
 .modal-card{background:#fff;border-radius:14px;padding:20px;width:100%;max-width:560px;max-height:90vh;overflow:auto}
 .modal-card label{display:block;margin:8px 0;font-size:.9em}
 .modal-card input,.modal-card select,.modal-card textarea{width:100%;padding:8px;margin-top:4px;border:1px solid var(--line);border-radius:8px;font:inherit}
@@ -243,3 +243,22 @@ input[data-conv]:disabled{cursor:default}
   body.print-receipt .modal-actions,body.print-receipt .no-print{display:none!important}
 }
 @media(max-width:700px){.grid2{grid-template-columns:1fr}}
+/* ---------- Notificaciones: campanita (V1; misma estructura en V2 y futuras) ---------- */
+.notif-wrap{position:relative}
+#btn-notif{position:relative}
+#btn-notif .badge{position:absolute;top:-8px;right:-8px;margin:0}
+#btn-notif.con-nuevas{animation:campana 1.6s ease-in-out infinite}
+@keyframes campana{0%,100%{transform:rotate(0)}8%{transform:rotate(12deg)}16%{transform:rotate(-10deg)}24%{transform:rotate(6deg)}32%{transform:rotate(0)}}
+.notif-panel{position:absolute;top:calc(100% + 10px);right:0;width:min(360px,86vw);max-height:min(480px,70vh);display:flex;flex-direction:column;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 50px rgba(10,6,20,.35);z-index:200;overflow:hidden;text-align:left}
+.notif-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-bottom:1px solid var(--line)}
+.notif-head strong{color:var(--ink)}
+.notif-head button.ghost{color:var(--ink);border:1px solid var(--line);background:transparent;border-radius:8px;padding:5px 10px;font-size:.78rem;cursor:pointer}
+.notif-head button.ghost:hover{background:#f4f1fa}
+.notif-lista{overflow-y:auto;padding:6px}
+.notif-item{display:flex;gap:10px;align-items:flex-start;width:100%;text-align:left;background:transparent;border:1px solid transparent;border-radius:10px;padding:9px 10px;cursor:pointer;font:inherit;color:inherit}
+.notif-item:hover{background:#f4f1fa}
+.notif-item.nueva{background:#f6f0ff;border-color:#d9c8f5}
+.notif-icono{font-size:1.15rem;line-height:1.3}
+.notif-texto{display:flex;flex-direction:column;gap:2px;min-width:0}
+.notif-texto small{color:#6b7280;font-weight:400}
+.notif-punto{margin-left:auto;flex:0 0 auto;width:9px;height:9px;border-radius:50%;background:var(--primary);margin-top:6px}

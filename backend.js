@@ -323,7 +323,22 @@ CREATE TABLE IF NOT EXISTS registro_solicitudes(
 CREATE TABLE IF NOT EXISTS smtp_config(
   clave TEXT PRIMARY KEY, valor TEXT NOT NULL DEFAULT ''
 );
+CREATE TABLE IF NOT EXISTS notificaciones(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  creado_en INTEGER NOT NULL,
+  tipo TEXT NOT NULL DEFAULT 'info',
+  titulo TEXT NOT NULL DEFAULT '',
+  detalle TEXT NOT NULL DEFAULT '',
+  destino TEXT NOT NULL DEFAULT 'admin',
+  username TEXT,
+  leido INTEGER NOT NULL DEFAULT 0
+);
 `);
+try { db.exec("CREATE INDEX IF NOT EXISTS idx_notif_dest ON notificaciones(destino, username, leido, creado_en DESC)"); } catch {}
+try { db.exec(`CREATE TABLE IF NOT EXISTS notif_leidas(
+  username TEXT NOT NULL, notif_id INTEGER NOT NULL, leido_en INTEGER NOT NULL,
+  PRIMARY KEY (username, notif_id)
+)`); } catch {}
 for (const k of ["pluma","cinturon","bandolera","coletero"]) {
   db.prepare(`UPDATE miembros SET ${k}='SI' WHERE ${k}='Asignado'`).run();
   db.prepare(`UPDATE miembros SET ${k}='S/N' WHERE ${k}='Falta'`).run();
@@ -627,6 +642,8 @@ app.use(express.json({limit:"25mb"}));
    consultan cada 2 s (petición minúscula). Solo entonces recargan datos. */
 let revisionSync = 0;
 app.use((req, res, next) => {
+  // Marcar avisos como leídos no es un cambio de datos: no debe despertar al resto
+  if (req.path.startsWith("/api/notificaciones")) return next();
   if (req.path.startsWith("/api/") && ["POST","PUT","DELETE","PATCH"].includes(req.method)) {
     res.on("finish", () => { if (res.statusCode < 400) revisionSync++; });
   }
@@ -667,6 +684,58 @@ const requirePermiso = (permiso) => (req,res,next) => {
   return res.status(403).json({error:`Permiso requerido: ${permiso}`});
 };
 
+/* ---------- Notificaciones: campanita del usuario y del admin ----------
+   El admin ve las suyas (destino admin/todos) MÁS todas las de los usuarios.
+   Un integrante solo ve las suyas (su username o destino todos).
+   Para futuras implementaciones: crear filas con crearNotificacion() y el
+   frontend las muestra solo con los 4 IDs (#btn-notif, #badge-notif,
+   #panel-notif, #lista-notif). */
+app.get("/api/notificaciones", auth, (req,res) => {
+  try {
+    const lim = Math.max(1, Math.min(200, +((req.query || {}).limit) || 100));
+    let rows;
+    if (req.user.rol === "admin") {
+      rows = db.prepare("SELECT * FROM notificaciones ORDER BY creado_en DESC LIMIT ?").all(lim);
+    } else {
+      // Avisos propios + generales (los generales se consideran leídos si están en notif_leidas)
+      rows = db.prepare(`SELECT n.*, CASE WHEN n.destino='todos' AND l.notif_id IS NOT NULL THEN 1 ELSE n.leido END AS leido
+        FROM notificaciones n LEFT JOIN notif_leidas l ON l.notif_id=n.id AND l.username=?
+        WHERE n.destino='todos' OR (n.destino='usuario' AND n.username=?) ORDER BY n.creado_en DESC LIMIT ?`)
+        .all(req.user.username, req.user.username, lim);
+    }
+    const no_leidas = rows.filter(r => !r.leido).length;
+    res.json({items: rows, no_leidas});
+  } catch(e){ res.status(500).json({error:"No se pudieron cargar los avisos"}); }
+});
+app.post("/api/notificaciones/:id/leer", auth, (req,res) => {
+  const n = db.prepare("SELECT * FROM notificaciones WHERE id=?").get(req.params.id);
+  if (!n) return res.status(404).json({error:"No encontrado"});
+  if (req.user.rol !== "admin") {
+    const propia = (n.destino === "usuario" && n.username === req.user.username) || n.destino === "todos";
+    if (!propia) return res.status(403).json({error:"No es tu aviso"});
+    if (n.destino === "todos") {
+      // Aviso general: lectura por usuario (no borra el aviso de los demás)
+      db.prepare("INSERT INTO notif_leidas(username,notif_id,leido_en) VALUES(?,?,?) ON CONFLICT(username,notif_id) DO NOTHING")
+        .run(req.user.username, n.id, Date.now());
+      return res.json({ok:true});
+    }
+  }
+  db.prepare("UPDATE notificaciones SET leido=1 WHERE id=?").run(n.id);
+  res.json({ok:true});
+});
+app.post("/api/notificaciones/leer-todas", auth, (req,res) => {
+  if (req.user.rol === "admin") {
+    db.prepare("UPDATE notificaciones SET leido=1 WHERE leido=0").run();
+  } else {
+    db.prepare("UPDATE notificaciones SET leido=1 WHERE leido=0 AND destino='usuario' AND username=?").run(req.user.username);
+    const pendientes = db.prepare(`SELECT id FROM notificaciones WHERE destino='todos' AND id NOT IN
+      (SELECT notif_id FROM notif_leidas WHERE username=?)`).all(req.user.username);
+    const ins = db.prepare("INSERT INTO notif_leidas(username,notif_id,leido_en) VALUES(?,?,?) ON CONFLICT(username,notif_id) DO NOTHING");
+    for (const p of pendientes) ins.run(req.user.username, p.id, Date.now());
+  }
+  res.json({ok:true});
+});
+
 /* Registro de auditoría: quién hizo qué y cuándo (nunca guardar secretos aquí) */
 function registrar(accion, usuario, detalle){
   try {
@@ -674,6 +743,53 @@ function registrar(accion, usuario, detalle){
       .run(Date.now(), String(usuario || "?").slice(0,60), String(accion || "").slice(0,60), String(detalle ?? "").slice(0,500));
     db.exec("DELETE FROM auditoria WHERE id NOT IN (SELECT id FROM auditoria ORDER BY id DESC LIMIT 5000)");
   } catch {}
+}
+
+/* ---------- Notificaciones (campanita V1/V2) ----------
+   Para futuras implementaciones: basta con llamar a crearNotificacion() en el
+   endpoint nuevo con {tipo, titulo, detalle, destino, username} y añadir el tipo
+   al mapa NOTIF_DESTINO del frontend (app.js) para que el clic abra la pantalla
+   correcta. Tipos actuales: propuesta, firma, stock, miembro, evento,
+   asistencia, registro, info.
+   - destino 'admin': la ve el admin (además ve TODAS las de usuario).
+   - destino 'usuario' + username: solo la ve ese usuario (y el admin).
+   - destino 'todos': la ve todo el mundo. */
+function crearNotificacion({tipo, titulo, detalle, destino, username}){
+  try {
+    const t = String(tipo || "info").slice(0,30);
+    const ti = String(titulo || "").slice(0,140);
+    if (!ti) return null;
+    const de = String(detalle ?? "").slice(0,500);
+    const dest = destino === "usuario" ? "usuario" : destino === "todos" ? "todos" : "admin";
+    const un = dest === "usuario" && username ? String(username).slice(0,60) : null;
+    if (dest === "usuario" && !un) return null;
+    const r = db.prepare("INSERT INTO notificaciones(creado_en,tipo,titulo,detalle,destino,username) VALUES(?,?,?,?,?,?)")
+      .run(Date.now(), t, ti, de, dest, un);
+    // Poda: no acumular más de 2000 avisos ni más de 200 por usuario
+    try {
+      db.exec("DELETE FROM notificaciones WHERE id NOT IN (SELECT id FROM notificaciones ORDER BY id DESC LIMIT 2000)");
+      if (un) db.exec("DELETE FROM notificaciones WHERE destino='usuario' AND username=" + JSON.stringify(un) + " AND id NOT IN (SELECT id FROM notificaciones WHERE destino='usuario' AND username=" + JSON.stringify(un) + " ORDER BY id DESC LIMIT 200)");
+    } catch {}
+    return Number(r.lastInsertRowid);
+  } catch { return null; }
+}
+/* Usuarios vinculados a una ficha de inventario (para avisar al interesado) */
+function usuariosDeMiembro(miembroId){
+  try {
+    if (!miembroId) return [];
+    return db.prepare("SELECT username FROM users WHERE miembro_id=?").all(miembroId).map(r => r.username);
+  } catch { return []; }
+}
+/* Todos los usuarios activos menos el que hace la acción (para difundir stock/eventos) */
+function otrosUsuarios(excepto){
+  try {
+    return db.prepare("SELECT username, rol FROM users WHERE estado='activo'").all()
+      .filter(u => u.username !== excepto).map(u => u.username);
+  } catch { return []; }
+}
+function notificarUsuarios(usernames, base){
+  const lista = [...new Set((usernames || []).filter(Boolean))].slice(0, 200);
+  for (const un of lista) crearNotificacion({...base, destino: "usuario", username: un});
 }
 const pub = u => ({id:u.id, username:u.username, nombre:u.nombre||"", email:u.email||"", foto:u.foto||"", estado:u.estado||"activo", miembro_id:u.miembro_id||null, rol:u.rol,
   permisos:{inventario:!!u.perm_inventario, stock:!!u.perm_stock, eventos:!!u.perm_eventos, usuarios:!!u.perm_usuarios},
@@ -914,6 +1030,8 @@ app.put("/api/miembros/:id", auth, requirePermiso("inventario.editar"), (req,res
   db.prepare(`UPDATE miembros SET ${sets.join(",")} WHERE id=?`)
     .run(b.nombre ?? vieja.nombre, ...claves.map(c=>vals[c]), trajeNuevo, convNuevo, b.cambios ?? vieja.cambios ?? "", req.params.id);
   registrar("miembro.editar", req.user.username, `"${vieja.nombre}"${cm.length ? ": " + cm.join(", ") : " (sin cambios)"}`);
+  if (cm.length) notificarUsuarios(usuariosDeMiembro(req.params.id).filter(u => u !== req.user.username),
+    {tipo:"miembro", titulo:`👤 Tu ficha se actualizó`, detalle:cm.slice(0,3).join(" · ").slice(0,200)});
   res.json({ok:true});
 });
 app.delete("/api/miembros/:id", auth, requirePermiso("inventario.eliminar"), (req,res) => {
@@ -940,6 +1058,8 @@ app.put("/api/stock", auth, requirePermiso("stock.editar"), (req,res) => {
   db.prepare("INSERT INTO stock(categoria,talla,cantidad) VALUES(?,?,?) ON CONFLICT(categoria,talla) DO UPDATE SET cantidad=excluded.cantidad")
     .run(categoria, talla, nueva);
   registrar("stock.editar", req.user.username, `${categoria}/${talla}: ${ant} → ${nueva}`);
+  notificarUsuarios(otrosUsuarios(req.user.username),
+    {tipo:"stock", titulo:`📦 Stock actualizado: ${categoria}/${talla}`, detalle:`${ant} → ${nueva} (por ${req.user.username})`});
   res.json({ok:true});
 });
 
@@ -1036,6 +1156,8 @@ app.put("/api/material/items/:id/stock", auth, requirePermiso("stock.editar"), (
   const nueva = Math.max(0, +cantidad||0);
   db.prepare("UPDATE material_items SET cantidad=? WHERE id=?").run(nueva, it.id);
   registrar("stock.editar", req.user.username, `Material "${it.nombre}": ${it.cantidad} → ${nueva}`);
+  notificarUsuarios(otrosUsuarios(req.user.username),
+    {tipo:"stock", titulo:`🎺 Material actualizado: ${it.nombre}`, detalle:`${it.cantidad} → ${nueva} (por ${req.user.username})`});
   res.json({ok:true});
 });
 
@@ -1054,6 +1176,8 @@ app.post("/api/eventos", auth, requirePermiso("eventos.crear"), (req,res) => {
   const r = db.prepare("INSERT INTO eventos(fecha,titulo,lugar,vestuario,descripcion) VALUES(?,?,?,?,?)")
     .run(fb, b.titulo.trim(), b.lugar||"", b.vestuario||"", b.descripcion||"");
   registrar("evento.crear", req.user.username, `"${b.titulo.trim()}" (${fb})`);
+  notificarUsuarios(otrosUsuarios(req.user.username),
+    {tipo:"evento", titulo:`📅 Nuevo evento: ${b.titulo.trim()}`, detalle:`${fb}${b.lugar ? " · " + b.lugar : ""}`});
   res.json({id:Number(r.lastInsertRowid)});
 });
 app.put("/api/eventos/:id", auth, requirePermiso("eventos.editar"), (req,res) => {
@@ -1061,6 +1185,8 @@ app.put("/api/eventos/:id", auth, requirePermiso("eventos.editar"), (req,res) =>
   db.prepare("UPDATE eventos SET fecha=?,titulo=?,lugar=?,vestuario=?,descripcion=? WHERE id=?")
     .run(b.fecha||"", b.titulo||"", b.lugar||"", b.vestuario||"", b.descripcion||"", req.params.id);
   registrar("evento.editar", req.user.username, `"${b.titulo || ("#" + req.params.id)}"`);
+  notificarUsuarios(otrosUsuarios(req.user.username),
+    {tipo:"evento", titulo:`📅 Evento actualizado: ${b.titulo || "evento"}`, detalle:`${b.fecha || ""}${b.lugar ? " · " + b.lugar : ""}`});
   res.json({ok:true});
 });
 app.delete("/api/eventos/:id", auth, requirePermiso("eventos.eliminar"), (req,res) => {
@@ -1069,6 +1195,8 @@ app.delete("/api/eventos/:id", auth, requirePermiso("eventos.eliminar"), (req,re
   db.prepare("DELETE FROM eventos WHERE id=?").run(req.params.id);
   db.prepare("DELETE FROM asistencias WHERE evento_id=?").run(req.params.id);
   registrar("evento.eliminar", req.user.username, `"${ev?.titulo || ("#" + req.params.id)}" eliminado`);
+  notificarUsuarios(otrosUsuarios(req.user.username),
+    {tipo:"evento", titulo:`🗑️ Evento cancelado: ${ev?.titulo || ""}`, detalle:`${ev?.fecha || ""}`});
   res.json({ok:true});
 });
 /* Foto de fondo de la casilla del calendario */
@@ -1105,6 +1233,7 @@ app.post("/api/eventos/:id/asistencia", auth, (req,res) => {
     .run(req.params.id, req.user.username, estado);
   const ev = db.prepare("SELECT titulo FROM eventos WHERE id=?").get(req.params.id);
   registrar("evento.asistencia", req.user.username, `"${ev?.titulo || ("#" + req.params.id)}": ${estado}`);
+  crearNotificacion({tipo:"asistencia", titulo:`${estado === "si" ? "✅" : estado === "no" ? "❌" : "❓"} ${req.user.username} responde "${estado}"`, detalle:`Evento "${ev?.titulo || req.params.id}"`, destino:"admin"});
   res.json({ok:true});
 });
 
@@ -1136,6 +1265,7 @@ app.post("/api/propuestas", auth, requirePermiso("propuestas.crear"), (req,res) 
   const r = db.prepare("INSERT INTO propuestas(miembro_id,campo,valor_actual,valor_nuevo,solicitado_por,estado,creado_en) VALUES(?,?,?,?,?,'pendiente',?)")
     .run(m.id, campo, m[campo]||"", valor, req.user.username, Date.now());
   registrar("propuesta.crear", req.user.username, `${def.etiqueta} en "${m.nombre}": "${m[campo] || "—"}" → "${valor}"`);
+  crearNotificacion({tipo:"propuesta", titulo:`📝 Nueva propuesta de ${m.nombre}`, detalle:`${def.etiqueta}: "${m[campo] || "—"}" → "${valor}" (de ${req.user.username})`, destino:"admin"});
   res.json({id:Number(r.lastInsertRowid)});
 });
 app.post("/api/propuestas/:id/aprobar", auth, requirePermiso("propuestas.gestionar"), (req,res) => {
@@ -1149,6 +1279,7 @@ app.post("/api/propuestas/:id/aprobar", auth, requirePermiso("propuestas.gestion
   db.prepare("UPDATE propuestas SET estado='aprobado', resuelto_en=? WHERE id=?").run(Date.now(), p.id);
   const mnA = db.prepare("SELECT nombre FROM miembros WHERE id=?").get(p.miembro_id);
   registrar("propuesta.aprobar", req.user.username, `"${mnA?.nombre || ("#" + p.miembro_id)}" ${p.campo} → "${p.valor_nuevo}"`);
+  crearNotificacion({tipo:"propuesta", titulo:`✅ Tu propuesta fue aprobada`, detalle:`${p.campo} → "${p.valor_nuevo}" en "${mnA?.nombre || ""}"`, destino:"usuario", username:p.solicitado_por});
   res.json({ok:true});
 });
 app.post("/api/propuestas/:id/rechazar", auth, requirePermiso("propuestas.gestionar"), (req,res) => {
@@ -1158,6 +1289,7 @@ app.post("/api/propuestas/:id/rechazar", auth, requirePermiso("propuestas.gestio
   db.prepare("UPDATE propuestas SET estado='rechazado', resuelto_en=? WHERE id=?").run(Date.now(), p.id);
   const mnR = db.prepare("SELECT nombre FROM miembros WHERE id=?").get(p.miembro_id);
   registrar("propuesta.rechazar", req.user.username, `"${mnR?.nombre || ("#" + p.miembro_id)}" ${p.campo} → "${p.valor_nuevo}"`);
+  crearNotificacion({tipo:"propuesta", titulo:`❌ Tu propuesta fue rechazada`, detalle:`${p.campo} → "${p.valor_nuevo}" en "${mnR?.nombre || ""}"`, destino:"usuario", username:p.solicitado_por});
   res.json({ok:true});
 });
 
@@ -1256,6 +1388,8 @@ app.post("/api/entregas", auth, requirePermiso("inventario.editar"), async (req,
   } catch(e){ return res.status(500).json({error:"No se pudo guardar la firma"}); }
   const audExtra = env.ok ? (env.id ? ' (email enviado, id ' + env.id + ')' : ' (email enviado)') : ' (email NO enviado)';
   registrar(mov === "devolucion" ? "entrega.devolucion" : "entrega.entrega", req.user.username, `${mov === "devolucion" ? "Devolución" : "Entrega"} a "${m.nombre}" <${mail}>${audExtra}`);
+  notificarUsuarios(usuariosDeMiembro(m.id).filter(u => u !== req.user.username),
+    {tipo:"firma", titulo: mov === "devolucion" ? `📤 Tu devolución quedó registrada` : `📥 Tu entrega quedó registrada`, detalle:`"${m.nombre}" · firmada por ${req.user.username}`});
   res.json({id, email_enviado: env.ok, aviso: env.ok ? null : env.error});
 });
 /* Solicitar firma por email: crea el justificante en estado enviado/pendiente con enlace único */
@@ -1277,6 +1411,8 @@ app.post("/api/entregas/solicitar", auth, requirePermiso("inventario.editar"), a
   const r = db.prepare("INSERT INTO entregas(miembro_id,tipo,fecha,detalle,email,token,expira_en,estado,traje_al_firmar,creado_por) VALUES(?,?,?,?,?,?,?,?,?,?)")
     .run(m.id, mov, ahora, JSON.stringify(items), mail, token, expira, estado, trajeAlFirmar, req.user.username);
   registrar("entrega.solicitar", req.user.username, `${mov === "devolucion" ? "Devolución" : "Entrega"} a "${m.nombre}" <${mail}> (${estado}${env.ok && env.id ? ", id " + env.id : ""})`);
+  notificarUsuarios(usuariosDeMiembro(m.id).filter(u => u !== req.user.username),
+    {tipo:"firma", titulo:`✍️ Tienes una firma pendiente`, detalle:`${mov === "devolucion" ? "Devolución" : "Entrega"} de "${m.nombre}" · revisa tu email (${estado})`});
   res.json({id: Number(r.lastInsertRowid), estado, email_enviado: env.ok, aviso: env.ok ? null : env.error});
 });
 /* Reenviar solicitud de firma (renueva la caducidad a 7 días) */
@@ -1290,6 +1426,8 @@ app.post("/api/entregas/:id/reenviar", auth, requirePermiso("inventario.editar")
   const estado = env.ok ? "enviado" : "pendiente";
   db.prepare("UPDATE entregas SET expira_en=?, estado=? WHERE id=?").run(expira, estado, row.id);
   registrar("entrega.reenvio", req.user.username, `"${row.miembro_nombre || ("#" + row.id)}" <${row.email}> (${estado}${env.ok && env.id ? ", id " + env.id : ""})`);
+  notificarUsuarios(usuariosDeMiembro(row.miembro_id).filter(u => u !== req.user.username),
+    {tipo:"firma", titulo:`↻ Te reenviaron la solicitud de firma`, detalle:`"${row.miembro_nombre || ""}" · revisa tu email (${estado})`});
   res.json({estado, email_enviado: env.ok, aviso: env.ok ? null : env.error});
 });
 /* Enlace de firma para compartir manualmente (p. ej. por WhatsApp) */
@@ -1333,6 +1471,7 @@ app.post("/api/firmar/:token", async (req,res) => {
     const fin = await finalizarFirma({...row, estado: "firmado"}, buf, row.traje_al_firmar, true, fechaStr);
     const m = db.prepare("SELECT nombre FROM miembros WHERE id=?").get(row.miembro_id);
     registrar("entrega." + (row.tipo === "devolucion" ? "devolucion" : "entrega"), (m?.nombre || row.email || "enlace"), `Firma a "${m?.nombre || ("#" + row.miembro_id)}" (por enlace)${fin.ok ? (fin.id ? " (email enviado, id " + fin.id + ")" : " (email enviado)") : " (email NO enviado)"}`);
+    crearNotificacion({tipo:"firma", titulo:`🖊️ "${m?.nombre || row.email || "Alguien"}" firmó su justificante`, detalle:`${row.tipo === "devolucion" ? "Devolución" : "Entrega"} firmada por enlace`, destino:"admin"});
     res.json({ok:true});
   } catch(e){ console.error("POST /api/firmar/:token:", e); res.status(500).json({error:"No se pudo guardar la firma"}); }
 });
@@ -1473,6 +1612,7 @@ app.post("/api/auth/register-request", (req,res) => {
   const r = db.prepare("INSERT INTO registro_solicitudes(username,nombre,email,password_hash,creado_en) VALUES(?,?,?,?,?)")
     .run(username.trim(), nombre.trim(), email.toLowerCase(), hash, Date.now());
   registrar("registro.solicitar", username.trim(), `Solicitud de "${nombre.trim()}" <${email.toLowerCase()}>`);
+  crearNotificacion({tipo:"registro", titulo:`🆕 Solicitud de registro: ${username.trim()}`, detalle:`"${nombre.trim()}" <${email.toLowerCase()}> · pendiente de aprobar`, destino:"admin"});
   res.json({ok:true, mensaje:"Solicitud enviada. El administrador la revisará y te notificará por email."});
 });
 app.get("/api/admin/registro-solicitudes", auth, soloAdmin, (req,res) => {

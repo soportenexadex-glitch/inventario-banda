@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title id="page-title">Inventario Banda de Música</title>
-<link rel="stylesheet" href="styles-v1.css?v=1">
+<link rel="stylesheet" href="styles-v1.css?v=2">
 </head>
 <body>
 
@@ -112,6 +112,13 @@
       <button data-tab="admin" id="tabbtn-admin" class="hidden">⚙️ <span data-tabname="admin">Admin Panel</span> <span id="badge-sol" class="badge hidden">0</span></button>
     </nav>
     <div class="userbox">
+      <div class="notif-wrap">
+        <button id="btn-notif" class="ghost" title="Notificaciones: firmas, stock, eventos y propuestas">🔔<span id="badge-notif" class="badge hidden">0</span></button>
+        <div id="panel-notif" class="notif-panel hidden">
+          <div class="notif-head"><strong>🔔 Notificaciones</strong><button id="btn-notif-leer" class="ghost small" title="Marcar todos como leídos">Marcar leídas</button></div>
+          <div id="lista-notif" class="notif-lista"></div>
+        </div>
+      </div>
       <button id="btn-refrescar" class="ghost" title="Recargar los datos ahora">🔄 Refrescar</button>
       <button id="btn-micuenta" class="ghost" title="Mi cuenta: nombre, email, usuario, foto y contraseña"><img id="current-avatar" class="hidden" style="width:24px;height:24px;border-radius:50%;vertical-align:middle;margin-right:6px;object-fit:cover"><span id="current-user"></span></button>
       <button id="btn-logout" class="ghost">Cerrar sesión</button>
@@ -391,6 +398,6 @@
   </div>
 </div>
 
-<script src="app.js?v=5"></script>
+<script src="app.js?v=6"></script>
 </body>
 </html>
