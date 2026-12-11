@@ -240,7 +240,7 @@ async function updComprobar() {
       }
       log("Updater: disponible versión", res.version, "(pendiente de descarga)");
     }
-  } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
+  } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error, e && e.detalle ? ("[" + e.detalle + "]") : ""); }
   upd.comprobando = false; updEmitir();
   return { ok: true };
 }
@@ -268,7 +268,7 @@ async function updDescargar() {
       upd.listo = true; upd.archivo = destino;
     }
     log("Updater: lista versión", upd.disponible);
-  } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error); }
+  } catch (e) { upd.error = (e && e.message) || "error"; log("Updater error:", upd.error, e && e.detalle ? ("[" + e.detalle + "]") : ""); }
   upd.descargando = false; updEmitir();
   return { ok: true };
 }

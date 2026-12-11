@@ -146,12 +146,14 @@ $("#btn-logout").onclick = () => {
 };
 /* ----- Aviso de actualización abajo a la IZQUIERDA (en todas las ventanas) -----
    El proceso principal avisa de lo que ya ha detectado, y además esta ventana
-   comprueba GitHub por su cuenta: así el aviso sale aunque la comprobación del
-   proceso principal no llegue (red/antivirus) o la ventana se abra después. */
+   comprueba el servidor de actualizaciones por su cuenta: así el aviso sale aunque
+   la comprobación del proceso principal no llegue (red/antivirus) o la ventana
+   se abra después. Para no saturar el límite de consultas, como mucho se
+   comprueba una vez cada 15 min (salvo comprobación manual). */
 (function(){
   const A = window.actualizacion || null;
   const API_ULTIMA = "https://api.github.com/repos/soportenexadex-glitch/inventario-banda/releases/latest";
-  let toast = null, publicada = null, verApp = null, est = null;
+  let toast = null, publicada = null, verApp = null, est = null, ultimoChequeoUpd = 0;
 
   function crear() {
     toast = document.createElement("div");
@@ -178,7 +180,7 @@ $("#btn-logout").onclick = () => {
       const r = await A.actualizar().catch(e => ({ ok: false, error: (e && e.message) || "error" }));
       if (r && r.ok) return; // a partir de aquí manda el estado de descarga del proceso principal
       mostrar(`⚠️ No se pudo actualizar solo${r && r.error ? ": " + esc(r.error) : "."}<br>
-        <a href="https://github.com/soportenexadex-glitch/inventario-banda/releases/latest" target="_blank">Descargar desde GitHub</a>`);
+        <a href="https://github.com/soportenexadex-glitch/inventario-banda/releases/latest" target="_blank">Descargar la actualización</a>`);
     } catch (e) {
       mostrar(`⚠️ No se pudo actualizar: ${esc(e && e.message)}`);
     }
@@ -210,7 +212,11 @@ $("#btn-logout").onclick = () => {
     }
     return false;
   }
-  async function comprobarAqui() {
+  async function comprobarAqui(forzado) {
+    // Freno anti-saturación: las vueltas a la ventana no comprueban más de 1 vez / 15 min
+    const ahora = Date.now();
+    if (!forzado && ahora - ultimoChequeoUpd < 15 * 60 * 1000) return;
+    ultimoChequeoUpd = ahora;
     try {
       const ctl = new AbortController();
       const t = setTimeout(() => { try { ctl.abort(); } catch {} }, 10000);
@@ -232,9 +238,9 @@ $("#btn-logout").onclick = () => {
     A.onCambio((s) => { if (!s) return; est = s; pinta(); });
     A.estado().then((s) => { if (!s) return; est = s; pinta(); }).catch(() => {});
   }
-  comprobarAqui();
-  try { setInterval(comprobarAqui, 6 * 3600 * 1000); } catch {}
-  document.addEventListener("visibilitychange", () => { if (!document.hidden) comprobarAqui(); });
+  comprobarAqui(true);
+  try { setInterval(() => comprobarAqui(false), 6 * 3600 * 1000); } catch {}
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) comprobarAqui(false); });
 })();
 /* ----- Menú de actualizaciones (para todos): se abre al pulsar la insignia inferior ----- */
 window.addEventListener("upd:abrir", () => abrirModalUpd());
@@ -2238,7 +2244,7 @@ async function renderServidor(){
 }
 async function pintarUpd(){
   // Funciona en app instalada, ventanas viejas (sin puente) e incluso navegadores:
-  // la comprobación contra GitHub es directa; solo las acciones usan el puente si existe.
+  // la comprobación contra el servidor de actualizaciones es directa; solo las acciones usan el puente si existe.
   const box = $("#srv-upd");
   if (!box) return;
   const tienePuente = !!window.actualizacion;
@@ -2281,7 +2287,7 @@ async function pintarUpd(){
       + '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">'
       + '<button id="srv-upd-check" class="ghost small">Comprobar actualizaciones</button>'
       + (tienePuente && hayNueva ? '<button id="srv-upd-go" class="primary small">Actualizar ahora</button>' : "")
-      + '<span id="srv-upd-msg" class="muted">' + (errorRed ? "⚠️ Sin conexión con GitHub." : "") + "</span>"
+      + '<span id="srv-upd-msg" class="muted">' + (errorRed ? "⚠️ Sin conexión con el servidor de actualizaciones." : "") + "</span>"
       + "</div>"
       + (!tienePuente && ultima ? "<p>Hay versión nueva (<b>v" + esc(ultima) + "</b>). Para instalarla abre la <b>app instalada</b> en este equipo (ahí sale el aviso) o descárgala: " + (urlSrv ? '<a href="' + esc(urlSrv) + '">Servidor</a>' : "") + (urlSrv && urlCli ? " · " : "") + (urlCli ? '<a href="' + esc(urlCli) + '">Cliente</a>' : "") + "</p>" : "")
       + (tienePuente ? "<p class=\"muted\">Al abrir la app se comprueba solo y te avisa abajo a la derecha si hay versión nueva. Tú decides cuándo pulsar \"Actualizar ahora\": descarga, reinicia e instala sin asistente.</p>" : "<p class=\"muted\">Si ves este aviso es que esta ventana no puede actualizar sola (es un navegador o una app anterior a la 2.33). Instala la app actual desde los enlaces de arriba.</p>")
@@ -2291,7 +2297,7 @@ async function pintarUpd(){
       try { if (tienePuente) await window.actualizacion.comprobar(); } catch(e){ document.getElementById("srv-upd-msg").textContent = "❌ " + e.message; return; }
       await pintarUpd();
       const m2 = document.getElementById("srv-upd-msg");
-      if (m2) m2.textContent = ultima ? ("Última: v" + ultima) : (errorRed ? "⚠️ Sin conexión con GitHub." : "✅ Estás al día");
+      if (m2) m2.textContent = ultima ? ("Última: v" + ultima) : (errorRed ? "⚠️ Sin conexión con el servidor de actualizaciones. Revisa tu internet e inténtalo de nuevo." : "✅ Estás al día");
     };
     const bgo = document.getElementById("srv-upd-go");
     if (bgo) bgo.onclick = async () => {

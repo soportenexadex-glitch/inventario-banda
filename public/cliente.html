@@ -105,7 +105,7 @@
       A.comprobar().then(function(){ return A.actualizar(); }).then(function(r){
         if (r && r.ok) return;
         b.disabled = false; b.textContent = "Actualizar ahora";
-        caja.innerHTML = "⚠️ No se pudo actualizar solo. Descárgala desde GitHub → releases.";
+        caja.innerHTML = "⚠️ No se pudo actualizar solo. Descárgala desde la página de actualizaciones.";
       }).catch(function(){
         b.disabled = false; b.textContent = "Actualizar ahora";
       });

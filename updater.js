@@ -16,11 +16,24 @@ function compararVersiones(a, b) {
 }
 
 async function comprobar(apiUrl, actual, sabor) {
-  const r = await fetch(apiUrl, {
-    headers: { "User-Agent": "InventarioBanda", "Accept": "application/vnd.github+json" },
-    signal: AbortSignal.timeout(15000),
-  });
-  if (!r.ok) throw new Error("GitHub respondió " + r.status);
+  // Mensajes para el usuario: neutros (nunca se nombra el proveedor).
+  // El detalle técnico viaja en err.detalle y lo registra el proceso principal.
+  let r = null;
+  try {
+    r = await fetch(apiUrl, {
+      headers: { "User-Agent": "InventarioBanda", "Accept": "application/vnd.github+json" },
+      signal: AbortSignal.timeout(15000),
+    });
+  } catch (e) {
+    const err = new Error("Sin conexión con el servidor de actualizaciones");
+    err.detalle = "red: " + (e && e.cause ? String(e.cause) : String((e && e.message) || e));
+    throw err;
+  }
+  if (!r.ok) {
+    const err = new Error("Sin conexión con el servidor de actualizaciones");
+    err.detalle = "HTTP " + r.status;
+    throw err;
+  }
   const d = await r.json().catch(() => ({}));
   const version = String(d.tag_name || d.name || "").trim().replace(/^v/i, "");
   if (!/^\d+\.\d+\.\d+$/.test(version)) throw new Error("respuesta sin versión válida");
@@ -40,8 +53,19 @@ async function comprobar(apiUrl, actual, sabor) {
 }
 
 async function descargar(url, destino, onProgreso) {
-  const r = await fetch(url, { headers: { "User-Agent": "InventarioBanda" }, signal: AbortSignal.timeout(60000) });
-  if (!r.ok || !r.body) throw new Error("descarga: HTTP " + r.status);
+  let r = null;
+  try {
+    r = await fetch(url, { headers: { "User-Agent": "InventarioBanda" }, signal: AbortSignal.timeout(60000) });
+  } catch (e) {
+    const err = new Error("No se pudo descargar la actualización");
+    err.detalle = "red: " + (e && e.cause ? String(e.cause) : String((e && e.message) || e));
+    throw err;
+  }
+  if (!r.ok || !r.body) {
+    const err = new Error("No se pudo descargar la actualización");
+    err.detalle = "HTTP " + (r && r.status);
+    throw err;
+  }
   const total = Number(r.headers.get("content-length")) || 0;
   await fs.promises.mkdir(path.dirname(destino), { recursive: true });
   const f = fs.createWriteStream(destino);
@@ -55,7 +79,7 @@ async function descargar(url, destino, onProgreso) {
     },
   });
   await promisify(stream.pipeline)(Readable.fromWeb(r.body), contar, f);
-  if (total && hecho !== total) throw new Error(`descarga incompleta (${hecho}/${total})`);
+  if (total && hecho !== total) { const err = new Error("No se pudo descargar la actualización"); err.detalle = `incompleta (${hecho}/${total})`; throw err; }
   return destino;
 }
 
