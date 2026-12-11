@@ -32,6 +32,7 @@ function applyConfig(){
   }
   const brand = document.querySelector(".brand span");
   if (brand) brand.textContent = brandName;
+  document.querySelectorAll(".auth-brand span").forEach(el => { el.textContent = brandName; });
   const loginBrand = document.querySelector("#login-brand");
   if (loginBrand) loginBrand.textContent = brandName;
   document.title = names.inventario + " — " + brandName;
@@ -84,7 +85,9 @@ async function refreshAuth(){
     return;
   }
   if (ME){
-    $("#current-user").textContent = `👤 ${esc(ME.nombre || ME.username)} (${esc(ME.rol)})`;
+    $("#current-user").textContent = ME.nombre || ME.username;
+    const rolActual = $("#current-rol");
+    if (rolActual) rolActual.textContent = ME.rol || "";
     const av = $("#current-avatar");
     if (ME.foto) { av.src = ME.foto; av.classList.remove("hidden"); } else { av.removeAttribute("src"); av.classList.add("hidden"); }
     const admin = ME.rol === "admin";
@@ -109,8 +112,10 @@ async function refreshAuth(){
     $$(".tabs button").forEach(x=>x.classList.remove("active"));
     $$(".tab-panel").forEach(p=>p.classList.add("hidden"));
     if (primera) {
-      document.querySelector(`.tabs button[data-tab="${primera}"]`).classList.add("active");
+      const btnPrimera = document.querySelector(`.tabs button[data-tab="${primera}"]`);
+      btnPrimera.classList.add("active");
       $("#tab-"+primera).classList.remove("hidden");
+      setPageHeader(btnPrimera);
     }
     await reloadAll();
   }
@@ -146,7 +151,7 @@ $("#btn-logout").onclick = () => {
   function crear() {
     toast = document.createElement("div");
     toast.id = "upd-toast";
-    toast.style.cssText = "position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px";
+    toast.style.cssText = "position:fixed;left:18px;bottom:18px;z-index:9999;background:#1d1629;color:#f6f1e7;padding:15px 17px;border-radius:14px;border:1px solid rgba(201,162,39,.32);border-left:4px solid #c9a227;box-shadow:0 16px 40px rgba(8,6,14,.38);font-size:13.5px;line-height:1.5;max-width:350px";
     document.body.appendChild(toast);
   }
   function mostrar(html) {
@@ -168,7 +173,7 @@ $("#btn-logout").onclick = () => {
       const r = await A.actualizar().catch(e => ({ ok: false, error: (e && e.message) || "error" }));
       if (r && r.ok) return; // a partir de aquí manda el estado de descarga del proceso principal
       mostrar(`⚠️ No se pudo actualizar solo${r && r.error ? ": " + esc(r.error) : "."}<br>
-        <a href="https://github.com/soportenexadex-glitch/inventario-banda/releases/latest" target="_blank" style="color:#9fd1ff">Descargar desde GitHub</a>`);
+        <a href="https://github.com/soportenexadex-glitch/inventario-banda/releases/latest" target="_blank">Descargar desde GitHub</a>`);
     } catch (e) {
       mostrar(`⚠️ No se pudo actualizar: ${esc(e && e.message)}`);
     }
@@ -500,16 +505,26 @@ $("#btn-refrescar").onclick = async () => {
 };
 
 /* ---------- Tabs (principales + sub-pestañas del panel admin) ---------- */
+function setPageHeader(btn){
+  if (!btn) return;
+  const titulo = document.querySelector("#view-title");
+  const sub = document.querySelector("#view-sub");
+  if (titulo) titulo.textContent = btn.dataset.title || btn.textContent.replace(/\s+/g, " ").trim();
+  if (sub) sub.textContent = btn.dataset.subtitle || "";
+}
 $$(".tabs button").forEach(b => b.onclick = () => {
   $$(".tabs button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
   $$(".tab-panel").forEach(p=>p.classList.add("hidden"));
   $("#tab-"+b.dataset.tab).classList.remove("hidden");
+  setPageHeader(b);
   refrescarDatos(); // al cambiar de ventana, datos frescos
 });
 $$(".subtabs button").forEach(b => b.onclick = () => {
   $$(".subtabs button").forEach(x=>x.classList.remove("active")); b.classList.add("active");
   $$(".sub-panel").forEach(p=>p.classList.add("hidden"));
   $("#sub-"+b.dataset.sub).classList.remove("hidden");
+  const subTitulo = document.querySelector("#view-sub");
+  if (subTitulo) subTitulo.textContent = b.dataset.title || b.textContent.replace(/\s+/g, " ").trim();
   if (b.dataset.sub === "apariencia") renderApariencia();
   if (b.dataset.sub === "smtp") renderSMTP();
   if (b.dataset.sub === "servidor") renderServidor();
@@ -1663,11 +1678,14 @@ function renderUsuarios(){
   $("#btn-nuevo-usuario").style.display = puede ? "" : "none";
   const tb = $("#tabla-usuarios tbody"); tb.innerHTML = "";
   const sb = $("#ap-stockblock");
-  if (sb) sb.onchange = async () => {
-    await api("/api/config",{method:"PUT",body:{stock_block:sb.checked?"1":"0"}});
-    CONFIG.stock_block = sb.checked ? "1" : "0";
-    alert(sb.checked ? "Bloqueo por stock activado." : "Bloqueo por stock desactivado.");
-  };
+  if (sb) {
+    sb.checked = CONFIG.stock_block === "1";
+    sb.onchange = async () => {
+      await api("/api/config",{method:"PUT",body:{stock_block:sb.checked?"1":"0"}});
+      CONFIG.stock_block = sb.checked ? "1" : "0";
+      alert(sb.checked ? "Bloqueo por stock activado." : "Bloqueo por stock desactivado.");
+    };
+  }
   USERS.forEach(x => {
     const tr = document.createElement("tr");
     const rolDef = ROLES.find(r => r.nombre === x.rol);
@@ -1906,7 +1924,6 @@ function renderApariencia(){
 function renderSMTP(){
   const box = $("#form-smtp");
   box.innerHTML = `
-    <p class="muted">Configura el servidor de correo para recuperación de contraseña, aprobaciones de registro y notificaciones.</p>
     <div class="grid2">
       <label>Servidor (host)<input id="smtp-host" placeholder="smtp.gmail.com"></label>
       <label>Puerto<input id="smtp-port" type="number" placeholder="587"></label>
@@ -1921,7 +1938,7 @@ function renderSMTP(){
       <label style="position:relative">URL pública de la app (para los enlaces de firma y recuperación)<input id="smtp-baseurl" placeholder="http://localhost:3000"></label>
       <div class="modal-actions" style="justify-content:flex-start;align-items:end"><button type="button" id="smtp-detectar" class="ghost small" title="Detectar la IP de este equipo en la red local">🌐 Detectar mi IP</button></div>
     </div>
-    <p id="smtp-baseurl-aviso" style="display:none;color:#b00020;font-weight:bold">⚠️ La URL es localhost: los enlaces solo funcionarán en este equipo y casi seguro acabarán en spam. Pulsa "🌐 Detectar mi IP" y guarda.</p>
+    <p id="smtp-baseurl-aviso" style="display:none;color:var(--danger);font-weight:700">⚠️ La URL es localhost: los enlaces solo funcionarán en este equipo y casi seguro acabarán en spam. Pulsa "🌐 Detectar mi IP" y guarda.</p>
     <p class="muted">Los enlaces que van por correo usan esta dirección. Si pone <code>localhost</code>, solo funcionarán en este equipo: pon la dirección pública o de red (ej. <code>http://192.168.1.50:3000</code>) para que se puedan abrir desde otros móviles u ordenadores. Además los enlaces a localhost suelen acabar en spam.</p>
     <div class="modal-actions" style="justify-content:flex-start; margin-top:12px">
       <button id="smtp-save" class="primary">💾 Guardar y probar</button>
@@ -2041,7 +2058,7 @@ async function renderServidor(){
         <div class="card"><span class="muted">Puerto del servidor</span><b>${puerto}</b></div>
         <div class="card"><span class="muted">Arranque con Windows</span><b>${aa.activo ? "✅ Activado" : "❌ Desactivado"}</b></div>
       </div>
-      ${esCliente ? `<p style="color:#b00020;font-weight:bold">⚠️ Este equipo está en modo cliente: lo de esta pantalla se aplica al servidor central (${esc(gestionando)}), no a este equipo.</p>` : ""}
+      ${esCliente ? `<p style="color:var(--danger);font-weight:700">⚠️ Este equipo está en modo cliente: lo de esta pantalla se aplica al servidor central (${esc(gestionando)}), no a este equipo.</p>` : ""}
       <h4>Acceso desde otros PCs de la red</h4>
       ${urls.length
         ? `<p>Los demás integrantes entran con su usuario desde el navegador, sin instalar nada:</p><ul>${urls.map(u => `<li><code>${u}</code></li>`).join("")}</ul>`
@@ -2161,7 +2178,7 @@ async function pintarUpd(){
       + "</div>"
       + (!tienePuente && ultima ? "<p>Hay versión nueva (<b>v" + esc(ultima) + "</b>). Para instalarla abre la <b>app instalada</b> en este equipo (ahí sale el aviso) o descárgala: " + (urlSrv ? '<a href="' + esc(urlSrv) + '">Servidor</a>' : "") + (urlSrv && urlCli ? " · " : "") + (urlCli ? '<a href="' + esc(urlCli) + '">Cliente</a>' : "") + "</p>" : "")
       + (tienePuente ? "<p class=\"muted\">Al abrir la app se comprueba solo y te avisa abajo a la derecha si hay versión nueva. Tú decides cuándo pulsar \"Actualizar ahora\": descarga, reinicia e instala sin asistente.</p>" : "<p class=\"muted\">Si ves este aviso es que esta ventana no puede actualizar sola (es un navegador o una app anterior a la 2.33). Instala la app actual desde los enlaces de arriba.</p>")
-      + (hayNuevaSrv ? "<p style=\"color:#b00020;font-weight:bold\">⚠️ El servidor va por la v" + esc(verSrv) + " y hay una v" + esc(ultima) + ": actualízalo para no quedarse atrás.</p>" : "");
+      + (hayNuevaSrv ? "<p style=\"color:var(--danger);font-weight:700\">⚠️ El servidor va por la v" + esc(verSrv) + " y hay una v" + esc(ultima) + ": actualízalo para no quedarse atrás.</p>" : "");
     document.getElementById("srv-upd-check").onclick = async () => {
       document.getElementById("srv-upd-msg").textContent = "Comprobando...";
       try { if (tienePuente) await window.actualizacion.comprobar(); } catch(e){ document.getElementById("srv-upd-msg").textContent = "❌ " + e.message; return; }

@@ -72,7 +72,7 @@ function ponerInsigniaConexion() {
     if (!b) {
       b = document.createElement("div");
       b.id = "insignia-conexion";
-      b.style.cssText = "position:fixed;right:12px;bottom:12px;z-index:999;background:#1a7f37;color:#fff;padding:6px 12px;border-radius:20px;font-size:13px;font-weight:bold;box-shadow:0 2px 8px rgba(0,0,0,.2);cursor:pointer";
+      b.style.cssText = "position:fixed;right:18px;bottom:18px;z-index:999;background:rgba(22,17,31,.94);color:#e9e4f2;border:1px solid rgba(255,255,255,.13);padding:7px 13px;border-radius:999px;font-size:12px;font-weight:600;letter-spacing:.01em;box-shadow:0 8px 26px rgba(5,4,10,.32);cursor:pointer;backdrop-filter:blur(6px)";
       b.title = "Actualizaciones: pulsa para comprobar";
       b.onclick = function(){ try { window.dispatchEvent(new CustomEvent("upd:abrir")); } catch {} };
       document.body.appendChild(b);

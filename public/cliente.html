@@ -4,23 +4,73 @@
 <meta charset="UTF-8">
 <title>Servidor — Inventario Banda</title>
 <style>
-  body { font-family: system-ui, sans-serif; background: #f4efe4; color: #333; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-  .card { background: #fff; border-radius: 12px; padding: 28px; max-width: 460px; width: 90%; box-shadow: 0 2px 12px rgba(0,0,0,.12); }
-  h2 { margin-top: 0; }
-  label { display: block; margin: 12px 0 4px; font-weight: bold; }
-  input { width: 100%; padding: 10px; border: 1px solid #ccc; border-radius: 8px; box-sizing: border-box; font-size: 15px; }
-  .row { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
-  button { padding: 10px 16px; border-radius: 8px; border: 1px solid #999; background: #fff; cursor: pointer; font-size: 14px; }
-  button.primary { background: #1a73e8; color: #fff; border-color: #1a73e8; font-weight: bold; }
-  .muted { color: #666; font-size: 13px; }
-  #msg { margin-top: 12px; min-height: 20px; }
-  #msg.ok { color: #1a7f37; font-weight: bold; }
-  #msg.error { color: #b00020; font-weight: bold; }
+  :root{
+    --ink:#1f2430;--muted:#6b7280;--line:#e3e6ef;--primary:#5b21b6;--primary-d:#4c1d95;
+    --gold:#c9a227;--danger:#b4232c;--ok:#1f7a4d;
+  }
+  *{box-sizing:border-box}
+  body{
+    font-family:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+    background:
+      radial-gradient(900px 500px at 8% -10%, rgba(91,33,182,.22), transparent 60%),
+      radial-gradient(700px 400px at 100% 110%, rgba(201,162,39,.18), transparent 55%),
+      linear-gradient(140deg,#140e1e 0%,#211531 55%,#2b1c3f 100%);
+    color:var(--ink);
+    display:flex;justify-content:center;align-items:center;
+    min-height:100vh;margin:0;padding:24px;
+  }
+  .card{
+    background:#fff;border-radius:20px;padding:30px 30px 24px;
+    max-width:480px;width:100%;
+    box-shadow:0 30px 80px rgba(5,4,10,.42);
+  }
+  .brand-head{display:flex;align-items:center;gap:13px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+  .brand-head img{height:44px;width:auto;border-radius:9px;background:#fff;padding:3px;border:1px solid var(--line)}
+  .eyebrow{display:block;font-size:.66rem;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--primary);margin-bottom:3px}
+  h2{margin:0;font-size:1.3rem;letter-spacing:-.02em}
+  p{line-height:1.55}
+  .muted{color:var(--muted);font-size:.84rem}
+  label{display:block;margin:16px 0 4px;font-size:.78rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:#4b5262}
+  input{
+    width:100%;padding:12px 13px;border:1px solid #d5d9e4;border-radius:10px;
+    box-sizing:border-box;font-size:.96rem;font-family:inherit;background:#fbfbfd;
+  }
+  input:focus{outline:none;border-color:var(--primary);box-shadow:0 0 0 3px rgba(91,33,182,.16);background:#fff}
+  .row{display:flex;gap:8px;margin-top:16px;flex-wrap:wrap}
+  button{
+    padding:10px 15px;border-radius:9px;border:1px solid #d5d9e4;background:#fff;
+    cursor:pointer;font-size:.86rem;font-weight:600;font-family:inherit;color:var(--ink);
+    transition:background .15s,border-color .15s,filter .15s;
+  }
+  button:hover{background:#f6f5fa;border-color:#c4c9d6}
+  button:disabled{opacity:.55;cursor:not-allowed}
+  button.primary{
+    background:linear-gradient(180deg,var(--primary),var(--primary-d));
+    color:#fff;border-color:transparent;font-weight:700;
+    box-shadow:0 2px 8px rgba(91,33,182,.28);
+  }
+  #msg{margin-top:14px;min-height:20px;font-size:.86rem}
+  #msg.ok{color:var(--ok);font-weight:700}
+  #msg.error{color:var(--danger);font-weight:700}
+  .foot{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+  #upd-toast{
+    background:#1d1629!important;color:#f6f1e7!important;
+    border:1px solid rgba(201,162,39,.32)!important;border-left:4px solid #c9a227!important;
+    border-radius:14px!important;box-shadow:0 16px 40px rgba(8,6,14,.38)!important;
+    font-size:13.5px!important;line-height:1.5!important;max-width:350px!important;
+  }
+  #upd-go{margin-top:9px}
 </style>
 </head>
 <body>
 <div class="card">
-  <h2>⚙️ Servidor central</h2>
+  <div class="brand-head">
+    <img src="logo.png" alt="" onerror="this.remove()">
+    <div>
+      <span class="eyebrow">Configuración del equipo</span>
+      <h2>Servidor central</h2>
+    </div>
+  </div>
   <p id="estado" class="muted">Comprobando...</p>
   <label>Dirección del servidor central</label>
   <input id="url" placeholder="ej. 192.168.1.50" autocomplete="off">
@@ -31,9 +81,9 @@
     <button id="btn-volver" style="display:none">← Volver al login</button>
   </div>
   <p id="msg"></p>
-  <p class="muted">Este ajuste es de este equipo. Si no sabes la dirección, pídela al administrador de la banda.</p>
+  <p class="muted foot">Este ajuste es de este equipo. Si no sabes la dirección, pídela al administrador de la banda.</p>
 </div>
-<div id="upd-toast" style="display:none;position:fixed;left:14px;bottom:14px;z-index:9999;background:#222;color:#fff;padding:12px 16px;border-radius:10px;box-shadow:0 4px 16px rgba(0,0,0,.3);font-size:14px;max-width:320px"></div>
+<div id="upd-toast" style="display:none;position:fixed;left:18px;bottom:18px;z-index:9999;padding:15px 17px"></div>
 <script>
 /* Aviso de actualización también en esta ventana (comprobación directa). */
 (function(){
@@ -48,7 +98,7 @@
   function pintar() {
     if (!ver) { caja.style.display = "none"; return; }
     caja.innerHTML = "🎺 <b>Nueva actualización disponible, pulse aquí para reiniciar e instalar la update.</b><br>" +
-      '<button id="upd-go" class="primary" style="margin-top:8px;background:#1a73e8;color:#fff;border-color:#1a73e8;font-weight:bold">Actualizar ahora</button>';
+      '<button id="upd-go" class="primary">Actualizar ahora</button>';
     caja.style.display = "";
     document.getElementById("upd-go").onclick = function () {
       var b = this; b.disabled = true; b.textContent = "Actualizando...";
